@@ -19,11 +19,12 @@ import { occasions, timeOptions, STEPS, validateStep, firstInvalidStep, todayISO
 import type { StepErrors } from '@/lib/enquiry';
 import {
   addSubmitted, blankPlan, deletePlan, ensureActivePlan, getActivePlanId, getPlan, loadPlans, newId, planHasContent,
-  savePlan, setActivePlanId, loadSelectedThemes, saveSelectedThemes,
+  savePlan, setActivePlanId, lastKnownContact,
 } from '@/lib/storage';
 import type { PlanDraft, SubmittedEnquiry } from '@/lib/storage';
 import { submitEnquiry } from '@/lib/submit';
 import { timingToTimeOfDay } from '@/lib/interpret';
+import { planInterestIds } from '@/lib/planActions';
 import type { VoicePreferences } from '@/lib/interpret';
 
 const TIME_ICONS: Record<string, typeof Sun> = { morning: Sunrise, afternoon: Sun, evening: Sunset, night: Moon };
@@ -83,9 +84,6 @@ export default function Plan() {
     if (initial.incomingThemes.length) {
       const names = initial.incomingThemes.map((t) => getTheme(t)?.title).filter(Boolean);
       toast({ title: `${names.length} theme${names.length === 1 ? '' : 's'} added to your plan`, body: names.join(' · ') });
-      // The combination now lives in the plan; clear the hub's selection.
-      const remaining = loadSelectedThemes().filter((t) => !initial.incomingThemes.includes(t));
-      saveSelectedThemes(remaining);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -202,7 +200,7 @@ export default function Plan() {
     const result = await submitEnquiry({
       id,
       occasion: plan.occasion,
-      interests: plan.themes,
+      interests: planInterestIds(plan),
       preferredDate: plan.date,
       timeOfDay: plan.timeOfDay,
       travellers: plan.travellers,
@@ -266,7 +264,7 @@ export default function Plan() {
       {/* ── Header ─────────────────────────────────────────── */}
       <section className="container-bx max-w-5xl pb-10 pt-14 lg:pt-20">
         <FadeUp>
-          <p className="eyebrow text-coral-600">{preselected ? `Enquiring about ${preselected.title}` : 'The Custom Builder'}</p>
+          <p className="eyebrow text-coral-600">{preselected ? `Planning around ${preselected.title}` : 'Plan an experience'}</p>
         </FadeUp>
         <MaskedText
           className="mt-4 max-w-3xl font-display text-display-lg font-semibold text-ink-900"
@@ -278,8 +276,8 @@ export default function Plan() {
         />
         <FadeUp delay={0.4}>
           <p className="lede mt-5 max-w-xl">
-            Five short steps, about two minutes. Everything saves on this device as you go — nothing is sent or charged
-            until you choose to send it.
+            A few taps, about two minutes. It saves as you go, so you can leave and come back — nothing is sent until you
+            say so.
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-ink-500">
             <span className="inline-flex items-center gap-1.5" aria-live="polite">
@@ -495,7 +493,7 @@ function StepInterests({ plan, set, errors }: StepProps) {
 
   return (
     <div>
-      <StepHeading index="02" sub="Pick as many themes as you like — we’ll weave them into one day.">What are you curious about?</StepHeading>
+      <StepHeading index="02" sub="Pick as many as you like — we’ll weave them into one day.">What are you curious about?</StepHeading>
 
       <div className="mt-8 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4" role="group" aria-label="Mumbai themes" aria-describedby={errors.interests ? 'interests-err' : undefined}>
         {themes.map((t, i) => {
@@ -549,14 +547,14 @@ function StepInterests({ plan, set, errors }: StepProps) {
       </AnimatePresence>
 
       <div className="mt-10 border-t hairline pt-8">
-        <h3 className="font-display text-xl font-semibold text-ink-900">Planned activities</h3>
+        <h3 className="font-display text-xl font-semibold text-ink-900">Places & experiences you’ve added</h3>
         {plan.activities.length === 0 && plan.ideas.length === 0 ? (
           <p className="mt-2 text-[14px] text-ink-500">
-            Nothing added yet.{' '}
+            Nothing yet — that’s fine.{' '}
             <Link to="/discover" className="link-underline text-ink-800">
               <Compass size={13} /> Explore the themes
             </Link>{' '}
-            and tap “Add to my plan” on anything you like.
+            and tap “Add to My Plan” on anything you like.
           </p>
         ) : (
           <ul className="mt-4 flex flex-wrap gap-2">
@@ -597,7 +595,7 @@ function StepWhen({ plan, set, errors }: StepProps) {
   };
   return (
     <div>
-      <StepHeading index="03" sub="An approximate date is fine — we’ll fine-tune it together.">When, and how would you like it?</StepHeading>
+      <StepHeading index="03" sub="A rough date is fine — we’ll fine-tune it together.">When — and how — do you want it?</StepHeading>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[260px_1fr]">
         <div>
@@ -649,8 +647,8 @@ function StepWhen({ plan, set, errors }: StepProps) {
       </div>
 
       <div className="mt-10 border-t hairline pt-8">
-        <h3 className="font-display text-xl font-semibold text-ink-900">Preferences</h3>
-        <p className="mt-1 text-[14px] text-ink-500">All optional — add anything that will help us design the day.</p>
+        <h3 className="font-display text-2xl font-semibold text-ink-900">Make it yours</h3>
+        <p className="mt-1 text-[15px] text-ink-500">All optional. Tap whatever fits — skip whatever doesn’t.</p>
         <div className="mt-6">
           <PreferenceEditor
             value={asVoice}
@@ -677,10 +675,22 @@ function StepWhen({ plan, set, errors }: StepProps) {
 }
 
 function StepDetails({ plan, set, errors }: StepProps) {
+  // Fill in details the visitor already gave us on this device, once, if these are empty.
+  const [prefilled, setPrefilled] = useState(false);
+  useEffect(() => {
+    if (plan.name || plan.email || plan.phone) return;
+    const c = lastKnownContact();
+    if (!c.name && !c.email && !c.phone) return;
+    if (c.name) set('name', c.name);
+    if (c.email) set('email', c.email);
+    if (c.phone) set('phone', c.phone);
+    setPrefilled(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <div>
-      <StepHeading index="04" sub="We only use this to reply with your itinerary. No newsletters, no sharing.">
-        Where should we send the plan?
+      <StepHeading index="04" sub="Only used to reply with your plan. No newsletters, no sharing.">
+        Where should we send your plan?
       </StepHeading>
 
       <div className="mt-8">
@@ -700,6 +710,11 @@ function StepDetails({ plan, set, errors }: StepProps) {
         </div>
       </div>
 
+      {prefilled && (
+        <p className="mt-6 flex items-center gap-2 rounded-md bg-peacock-100/60 px-4 py-2.5 text-[13px] text-peacock-700">
+          <Check size={14} strokeWidth={3} /> We’ve filled in your details from last time — change anything you like.
+        </p>
+      )}
       <div className="mt-8 grid gap-5 sm:grid-cols-2">
         <TextField id="name" label="Your name" autoComplete="name" value={plan.name} onChange={(v) => set('name', v)} error={errors.name} />
         <TextField id="email" label="Email address" type="email" inputMode="email" autoComplete="email" placeholder="you@example.com" value={plan.email} onChange={(v) => set('email', v)} error={errors.email} />
@@ -795,7 +810,7 @@ function StepReview({ plan, preselected, onEdit }: { plan: PlanDraft; preselecte
 
   return (
     <div>
-      <StepHeading index="05" sub="Check everything reads right, then send it to a designer.">One last look</StepHeading>
+      <StepHeading index="05" sub="Check it reads right, then send it to the Concierge.">One last look</StepHeading>
       {preselected && (
         <div className="mt-6 flex items-center gap-4 rounded-lg bg-cream-100 p-3">
           <img src={preselected.image} alt="" className="h-16 w-20 rounded-md object-cover" />
@@ -833,8 +848,8 @@ function StepReview({ plan, preselected, onEdit }: { plan: PlanDraft; preselecte
         })}
       </div>
       <p className="mt-6 text-[13px] leading-relaxed text-ink-500">
-        After you send this, a designer reads it and replies within one working day with a draft itinerary and price.
-        Nothing is charged until you approve the plan.
+        The Concierge reads every plan personally and replies within one working day with ideas, dates and the details.
+        Sending it commits you to nothing.
       </p>
     </div>
   );
@@ -866,8 +881,8 @@ function Confirmation({ record, onNew }: { record: SubmittedEnquiry; onNew: () =
       <FadeUp delay={0.6} className="flex flex-col items-center">
         <ReferenceBadge reference={record.reference} className="mt-6" />
         <p className="mx-auto mt-6 max-w-lg text-[17px] leading-[1.7] text-ink-600">
-          A designer will write to <strong className="font-semibold text-ink-900">{record.email}</strong> within one working
-          day with a draft itinerary and honest pricing. Quote your reference in any message.
+          The Concierge will write to <strong className="font-semibold text-ink-900">{record.email}</strong> within one
+          working day with a first draft of your day. Mention your reference in any message.
         </p>
         <p className="mt-2 text-[14px] text-ink-500">Your reference is saved in My Plans on this device.</p>
         <div className="mt-10 flex flex-col justify-center gap-3 sm:flex-row">

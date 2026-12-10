@@ -6,7 +6,6 @@ export interface Experience {
   neighbourhood: string;
   duration: string;
   groupSize: string;
-  price: number;
   image: string;
   gallery: string[];
   story: string;
@@ -81,7 +80,6 @@ export const experiences: Experience[] = [
     neighbourhood: 'Mohammed Ali Road & Crawford Market',
     duration: '4 hours',
     groupSize: 'Up to 6 guests',
-    price: 4800,
     image: IMG.streetSnacks,
     gallery: [IMG.spices, IMG.streetStall, IMG.spiceBowls],
     story:
@@ -134,7 +132,6 @@ export const experiences: Experience[] = [
     neighbourhood: 'Fort & Kala Ghoda',
     duration: '3.5 hours',
     groupSize: 'Up to 8 guests',
-    price: 3900,
     image: IMG.cstArchitecture,
     gallery: [IMG.cstTower, IMG.cstDetail, IMG.gothicGreen],
     story:
@@ -154,7 +151,7 @@ export const experiences: Experience[] = [
       },
       {
         time: '10:00',
-        title: 'Kala Ghoda & thepress',
+        title: 'Kala Ghoda & the press',
         description:
           'Walk the heritage mile: libraries, newspaper houses and the grand Premabhai building, with stories of the Bombay Renaissance.',
       },
@@ -181,11 +178,10 @@ export const experiences: Experience[] = [
     neighbourhood: 'CST to Mahalaxmi',
     duration: '5 hours',
     groupSize: 'Up to 4 guests',
-    price: 5200,
     image: IMG.trainInterior,
     gallery: [IMG.platform, IMG.trainsAerial, IMG.dabbawala],
     story:
-      'Every working day, Mumbai moves the population of a small country and gets most of them home for dinner. This is the only experience in the city that rides the network rather than admiring it: a first-class local with the regulars, the coded tiffins of the dabbawala brotherhood, and the open-air laundry that has pressed the city\u2019s shirts since 1890. It ends with your hands washed and your worldview rearranged.',
+      'Every working day, Mumbai moves the population of a small country and gets most of them home for dinner. This day rides the network rather than admiring it: a first-class local with the regulars, the coded tiffins of the dabbawala brotherhood, and the open-air laundry that has pressed the city\u2019s shirts for generations. It ends with your hands washed and your worldview rearranged.',
     highlights: [
       'Ride the local train in the first-class compartment with a regular',
       'Watch the dabbawala lunchbox relay sorted by hand, without a computer',
@@ -229,12 +225,11 @@ export const experiences: Experience[] = [
     slug: 'harbour-and-stone',
     title: 'Harbour & Stone',
     tagline:
-      'Cross the water to a 1,500-year-old cave temple that time forgot — and come back by ferry for the best skyline in Asia.',
+      'Cross the water to a 1,500-year-old cave temple that time forgot — and come back by ferry with the skyline glowing behind you.',
     category: 'Culture',
     neighbourhood: 'Gateway of India & Elephanta Island',
     duration: '7 hours',
     groupSize: 'Up to 8 guests',
-    price: 6400,
     image: IMG.elephantaCarvings,
     gallery: [IMG.harborBoats, IMG.gatewaySunset, IMG.gatewayWater],
     story:
@@ -287,7 +282,6 @@ export const experiences: Experience[] = [
     neighbourhood: 'Walkeshwar to Babulnath',
     duration: '3 hours',
     groupSize: 'Up to 6 guests',
-    price: 4100,
     image: IMG.ghatRitual,
     gallery: [IMG.dhobiGhat, IMG.gatewayDay, IMG.colorfulStreet],
     story:
@@ -334,13 +328,12 @@ export const experiences: Experience[] = [
     neighbourhood: 'Kala Ghoda & Bandra',
     duration: '3.5 hours',
     groupSize: 'Up to 6 guests',
-    price: 4400,
     image: IMG.dancer,
     gallery: [IMG.kathakali, IMG.danceFeet, IMG.colonialArcades],
     story:
       'Bombay has always been India\u2019s gallery of itself: the first art school, the first film, the first modernist collective. Walk the museum mile with a curator\u2019s eye, step into working galleries where the artist is often present, and end across the bandstand wall in Bandra where the street does the curating. You will leave with strong opinions about at least one painting.',
     highlights: [
-      'Visit three working galleries with a guide who knows the gallerists',
+      'Visit three working galleries with your guide, who knows the gallerists',
       'Decode the mural wall at Bandra with the artists\u2019 backstories',
       'Explore the country\u2019s oldest art school courtyard',
       'Meet one emerging artist in their studio (subject to their mood)',
@@ -381,7 +374,6 @@ export const experiences: Experience[] = [
     neighbourhood: 'Marine Drive to Bandra',
     duration: '4 hours',
     groupSize: 'Up to 4 guests',
-    price: 5600,
     image: IMG.marineDriveNight,
     gallery: [IMG.skylineNight, IMG.seaLinkSunset, IMG.arabianSeaSunset],
     story:
@@ -428,7 +420,6 @@ export const experiences: Experience[] = [
     neighbourhood: 'Bhaykhala to Sassoon Dock',
     duration: '4 hours',
     groupSize: 'Up to 8 guests',
-    price: 3900,
     image: IMG.spices,
     gallery: [IMG.streetStall, IMG.spiceBowls, IMG.dhobiGhat],
     story:

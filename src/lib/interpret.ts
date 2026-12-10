@@ -40,9 +40,9 @@ export const emptyVoicePreferences: VoicePreferences = {
 };
 
 export const TIMING_OPTIONS = ['Early morning', 'Morning', 'Afternoon', 'Evening', 'Late night'];
-export const DURATION_OPTIONS = ['A few hours', 'Half day', 'Full day', 'More than one day'];
+export const DURATION_OPTIONS = ['A couple of hours', 'Half a day', 'A full day', 'Multiple days', 'Not sure yet'];
 export const PACE_OPTIONS = ['Relaxed', 'Balanced', 'Packed'];
-export const PARTY_OPTIONS = ['Solo', 'Couple', 'Family', 'Friends', 'Colleagues'];
+export const PARTY_OPTIONS = ['Solo', 'Couple', 'Friends', 'Family', 'With kids', 'Group', 'Other'];
 
 /* ── Matching primitives ───────────────────────────────────────────── */
 
@@ -259,26 +259,33 @@ export function interpret(input: string): VoicePreferences {
   // Duration
   {
     const hours = new RegExp(`(?:^|[^a-z0-9])(?:${NUM}|a couple of|a few|few)\\s*(?:hours?|hrs?)\\b`).exec(t);
-    if (has(t, ['half day', 'half a day'])) prefs.duration = 'Half day';
-    else if (has(t, ['full day', 'whole day', 'all day', 'entire day'])) prefs.duration = 'Full day';
+    if (has(t, ['half day', 'half a day'])) prefs.duration = 'Half a day';
+    else if (has(t, ['full day', 'whole day', 'all day', 'entire day'])) prefs.duration = 'A full day';
     else if (hours) {
       const n = hours[1] ? toNum(hours[1]) : NaN;
-      prefs.duration = Number.isFinite(n) ? `${n} hour${n === 1 ? '' : 's'}` : 'A few hours';
+      prefs.duration = Number.isFinite(n) ? `${n} hour${n === 1 ? '' : 's'}` : 'A couple of hours';
     } else if (new RegExp(`(?:^|[^a-z0-9])${NUM}\\s*days?\\b`).test(t) || has(t, ['weekend', 'couple of days', 'few days'])) {
-      prefs.duration = 'More than one day';
+      prefs.duration = 'Multiple days';
     }
   }
 
   // Travellers: explicit counts only
   {
-    const countRe = new RegExp(`(?:^|[^a-z0-9])${NUM}\\s+(?:people|persons|guests|travellers|travelers|pax|of us|adults|in our group|in total)\\b`, 'g');
+    // "four of us" is a head-count; "one of us is vegan" / "two of us are vegetarian" describe a subset, not the group.
+    const SUBSET = '(?!\\s+(?:is|are|has|have|need|needs|use|uses|eat|eats|can|cannot|can\'t|don\'t|doesn\'t|prefer|prefers|will|would|like|likes|love|loves|want|wants|who|uses)\\b)';
+    const countRe = new RegExp(`(?:^|[^a-z0-9])${NUM}\\s+(?:people|persons|guests|travellers|travelers|pax|of us${SUBSET}|adults|in our group|in total)\\b`, 'g');
     const kidsRe = new RegExp(`(?:^|[^a-z0-9])${NUM}\\s+(?:kids|children|child|little ones|teenagers|teens)\\b`);
     const adultsRe = new RegExp(`(?:^|[^a-z0-9])${NUM}\\s+adults?\\b`);
+    // "the two of us" / "all four of us" always means the whole group.
+    const wholeRe = new RegExp(`(?:^|[^a-z0-9])(?:the|all)\\s+${NUM}\\s+of us\\b`);
+    const whole = wholeRe.exec(t);
     const adults = adultsRe.exec(t);
     const kids = kidsRe.exec(t);
     const total = countRe.exec(t);
     if (adults) {
       prefs.travellers = toNum(adults[1]) + (kids ? toNum(kids[1]) : 0);
+    } else if (whole) {
+      prefs.travellers = toNum(whole[1]);
     } else if (total) {
       prefs.travellers = toNum(total[1]);
     } else if (has(t, ['just me', 'by myself', 'on my own', 'travelling alone', 'traveling alone', 'solo traveller', 'solo traveler', 'travelling solo', 'traveling solo', 'i am alone', "i'm alone"])) {
@@ -292,8 +299,9 @@ export function interpret(input: string): VoicePreferences {
 
     if (has(t, ['solo', 'just me', 'by myself', 'on my own', 'alone'])) prefs.party = 'Solo';
     else if (has(t, ['honeymoon', 'couple', 'my wife', 'my husband', 'my partner', 'my girlfriend', 'my boyfriend', 'my fiance', 'my fiancee', 'romantic'])) prefs.party = 'Couple';
-    else if (has(t, ['family', 'kids', 'children', 'my parents', 'my son', 'my daughter', 'grandparents'])) prefs.party = 'Family';
-    else if (has(t, ['colleagues', 'coworkers', 'co workers', 'work team', 'our team', 'offsite'])) prefs.party = 'Colleagues';
+    else if (has(t, ['kids', 'children', 'my son', 'my daughter', 'toddler', 'toddlers'])) prefs.party = 'With kids';
+    else if (has(t, ['family', 'my parents', 'grandparents'])) prefs.party = 'Family';
+    else if (has(t, ['colleagues', 'coworkers', 'co workers', 'work team', 'our team', 'offsite', 'a group of', 'our group'])) prefs.party = 'Group';
     else if (has(t, ['friends', 'my mates', 'bachelor', 'bachelorette', 'hen party', 'stag party'])) prefs.party = 'Friends';
   }
 

@@ -40,7 +40,8 @@ export default function Toaster() {
 
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-[80] flex flex-col items-center gap-2 px-4 pb-safe sm:items-end sm:px-6"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-[80] flex flex-col items-center gap-2 px-4 pb-safe transition-[margin] duration-500 sm:items-end sm:px-6"
+      style={{ marginBottom: 'var(--plan-bar-space, 0px)' }}
       aria-live="polite"
       role="status"
     >

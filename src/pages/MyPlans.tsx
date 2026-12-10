@@ -1,56 +1,66 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, Compass, Copy, Check, Layers, PencilLine, Send, ShieldCheck, Trash2, FileText } from 'lucide-react';
+import { ArrowRight, Compass, Copy, Check, Lightbulb, PencilLine, Plus, Send, ShieldCheck, Trash2, FileText, X } from 'lucide-react';
 import { Link } from '@/lib/router';
-import { getTheme } from '@/data/themes';
+import { getTheme, suggestPairings } from '@/data/themes';
 import { experiences } from '@/data/experiences';
 import { occasions, STEPS } from '@/lib/enquiry';
-import { clearSubmitted, deletePlan, deleteQuoteDraft, removeSubmitted, saveSelectedThemes, useLocalData } from '@/lib/storage';
+import { clearSubmitted, deletePlan, deleteQuoteDraft, planHasContent, removeSubmitted, useLocalData } from '@/lib/storage';
+import { addThemeToPlan, planItemCount, removeActivityFromPlan, removeThemeFromPlan } from '@/lib/planActions';
 import type { PlanDraft, QuoteDraft, SubmittedEnquiry } from '@/lib/storage';
 import { EASE, FadeUp, MaskedText } from '@/components/motion';
 import { formatDate, relativeTime, TIME_WINDOWS } from '@/components/QuoteDrawer';
 import { toast } from '@/components/Toaster';
 
 export default function MyPlans() {
-  const { plans, quoteDrafts, submitted, selectedThemes } = useLocalData();
+  const { activePlan, plans, quoteDrafts, submitted } = useLocalData();
   const [confirmClear, setConfirmClear] = useState(false);
-  const draftCount = plans.length + quoteDrafts.length;
+  const current = activePlan && planHasContent(activePlan) ? activePlan : null;
+  const otherPlans = plans.filter((p) => p.id !== current?.id);
+  const draftCount = otherPlans.length + quoteDrafts.length;
 
   return (
     <div className="min-h-screen bg-cream-50 pt-[72px]">
       <section className="bg-cream-100">
-        <div className="container-bx max-w-5xl pb-14 pt-14 lg:pb-20 lg:pt-20">
+        <div className="container-bx max-w-5xl pb-12 pt-14 lg:pb-16 lg:pt-20">
           <FadeUp>
             <p className="eyebrow text-coral-600">My Plans</p>
           </FadeUp>
           <MaskedText
             className="mt-4 font-display text-display-lg font-semibold text-ink-900"
-            segments={['Everything you’re ', { text: 'planning', className: 'italic font-light text-coral-500' }, ', in one place.']}
+            segments={['Your Mumbai, ', { text: 'taking shape.', className: 'italic font-light text-coral-500' }]}
           />
           <FadeUp delay={0.4}>
             <p className="mt-5 flex max-w-xl items-start gap-2 text-[15px] leading-relaxed text-ink-600">
               <ShieldCheck size={17} className="mt-0.5 shrink-0 text-peacock-500" />
-              Saved only in this browser on this device. Drafts have not been sent to us; sent enquiries show the reference
-              we received them under.
+              Everything here is saved in this browser only. Nothing reaches us until you press send.
             </p>
           </FadeUp>
         </div>
       </section>
 
-      <div className="container-bx max-w-5xl space-y-16 py-14 lg:py-20">
-        {/* ── Drafts ───────────────────────────────────────── */}
-        <section aria-labelledby="drafts-heading">
-          <SectionHeader id="drafts-heading" icon={<PencilLine size={16} />} title="In progress" count={draftCount} note="Unsent drafts — resume, edit or remove them." />
-          {draftCount === 0 ? (
-            <Empty
-              title="No unfinished plans"
-              body="Start a Custom Builder plan or a quote request — it saves here automatically as you go."
-              cta={{ to: '/plan', label: 'Start a plan' }}
-            />
+      <div className="container-bx max-w-5xl space-y-16 py-12 lg:py-16">
+        {/* ── The current plan ─────────────────────────────── */}
+        <section aria-labelledby="current-heading">
+          <SectionHeader id="current-heading" icon={<Compass size={16} />} title="Your current plan" count={planItemCount(current)} note="Everything you’ve added while exploring. Remove anything, add more, or carry on planning." />
+          {current ? (
+            <CurrentPlan plan={current} />
           ) : (
+            <Empty
+              title="Nothing added yet"
+              body="Tap “Add to My Plan” on any theme, place or experience — it collects here."
+              cta={{ to: '/discover', label: 'Start discovering' }}
+            />
+          )}
+        </section>
+
+        {/* ── Other drafts ─────────────────────────────────── */}
+        {draftCount > 0 && (
+          <section aria-labelledby="drafts-heading">
+            <SectionHeader id="drafts-heading" icon={<PencilLine size={16} />} title="Other saved drafts" count={draftCount} note="Unsent — pick up where you left off, or remove them." />
             <ul className="mt-6 grid gap-4 md:grid-cols-2">
               <AnimatePresence initial={false}>
-                {plans.map((p) => (
+                {otherPlans.map((p) => (
                   <PlanCard key={p.id} plan={p} />
                 ))}
                 {quoteDrafts.map((q) => (
@@ -58,39 +68,14 @@ export default function MyPlans() {
                 ))}
               </AnimatePresence>
             </ul>
-          )}
-        </section>
-
-        {/* ── Theme combination in progress ───────────────── */}
-        {selectedThemes.length > 0 && (
-          <section aria-labelledby="combo-heading">
-            <SectionHeader id="combo-heading" icon={<Layers size={16} />} title="Theme combination" count={selectedThemes.length} note="Selected in the discovery hub, not yet combined." />
-            <div className="mt-6 flex flex-col gap-4 rounded-lg bg-white p-5 ring-1 ring-ink-900/[0.06] sm:flex-row sm:items-center">
-              <div className="flex flex-1 flex-wrap gap-2">
-                {selectedThemes.map((id) => {
-                  const t = getTheme(id);
-                  return t ? (
-                    <span key={id} className="tag !py-1 !pl-1">
-                      <img src={t.image} alt="" className="h-6 w-6 rounded-full object-cover" /> {t.title}
-                    </span>
-                  ) : null;
-                })}
-              </div>
-              <div className="flex shrink-0 gap-3">
-                <button onClick={() => saveSelectedThemes([])} className="btn-text">Clear</button>
-                <Link to="/discover" className="btn-dark btn-sm">
-                  Continue <ArrowRight size={14} />
-                </Link>
-              </div>
-            </div>
           </section>
         )}
 
         {/* ── Sent ─────────────────────────────────────────── */}
         <section aria-labelledby="sent-heading">
-          <SectionHeader id="sent-heading" icon={<Send size={16} />} title="Sent enquiries" count={submitted.length} note="Received by our team. Quote the reference in any message." />
+          <SectionHeader id="sent-heading" icon={<Send size={16} />} title="Sent enquiries" count={submitted.length} note="Received by the Concierge. Mention the reference in any message." />
           {submitted.length === 0 ? (
-            <Empty title="Nothing sent yet" body="When an enquiry is received, its reference is kept here so you can find it again." cta={{ to: '/discover', label: 'Explore the themes' }} />
+            <Empty title="Nothing sent yet" body="When you send a plan or quote request, its reference is kept here." cta={{ to: '/plan', label: 'Plan an experience' }} />
           ) : (
             <>
               <ul className="mt-6 space-y-3">
@@ -122,12 +107,164 @@ export default function MyPlans() {
                   </button>
                 )}
               </div>
-              <p className="mt-2 text-right text-[12px] text-ink-500">Removing a reference here does not cancel the enquiry with us.</p>
+              <p className="mt-2 text-right text-[12px] text-ink-500">Removing a reference here does not cancel the enquiry.</p>
             </>
           )}
         </section>
       </div>
     </div>
+  );
+}
+
+/* ── The editable current plan ─────────────────────────────────────── */
+
+function CurrentPlan({ plan }: { plan: PlanDraft }) {
+  const themeObjs = plan.themes.map((t) => getTheme(t)).filter((t): t is NonNullable<typeof t> => !!t);
+  const pairs = suggestPairings(plan.themes).slice(0, 3);
+  const pr = plan.preferences;
+  const prefs = [pr.duration, pr.pace, pr.party, ...pr.neighbourhoods, ...pr.dietary, ...pr.accessibility].filter(Boolean);
+  const started = plan.step > 0 || plan.occasion || plan.date || plan.name;
+  const [confirming, setConfirming] = useState(false);
+
+  return (
+    <motion.div {...cardMotion} className="mt-6 overflow-hidden rounded-xl bg-white shadow-card ring-1 ring-ink-900/[0.05]">
+      {themeObjs.length > 0 && (
+        <div className="flex h-28 bg-ink-900 sm:h-36" aria-hidden="true">
+          {themeObjs.slice(0, 5).map((t) => (
+            <img key={t.id} src={t.image} alt="" className="h-full min-w-0 flex-1 object-cover" loading="lazy" />
+          ))}
+        </div>
+      )}
+      <div className="space-y-7 p-6 sm:p-8">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-mango-500">Not sent yet · edited {relativeTime(plan.updatedAt)}</p>
+        </div>
+
+        <div>
+          <h3 className="font-display text-xl font-semibold text-ink-900">Themes</h3>
+          {themeObjs.length === 0 ? (
+            <p className="mt-2 text-[14px] text-ink-500">No themes yet. <Link to="/discover" className="link-underline text-ink-800">Browse all 16</Link></p>
+          ) : (
+            <ul className="mt-3 flex flex-wrap gap-2" aria-label="Themes in your plan">
+              <AnimatePresence initial={false}>
+                {themeObjs.map((t) => (
+                  <motion.li key={t.id} layout initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.85 }}>
+                    <span className="inline-flex items-center gap-2 rounded-full bg-cream-100 py-1 pl-1 pr-1.5 text-[14px] font-medium text-ink-900">
+                      <img src={t.image} alt="" className="h-7 w-7 rounded-full object-cover" />
+                      <Link to={`/discover/${t.id}`} className="hover:text-coral-600">{t.title}</Link>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          removeThemeFromPlan(t.id);
+                          toast({ title: 'Removed from your plan', body: t.title, tone: 'info' });
+                        }}
+                        className="flex h-7 w-7 items-center justify-center rounded-full text-ink-500 hover:bg-ink-900 hover:text-white"
+                        aria-label={`Remove ${t.title} from your plan`}
+                      >
+                        <X size={13} />
+                      </button>
+                    </span>
+                  </motion.li>
+                ))}
+              </AnimatePresence>
+            </ul>
+          )}
+          {pairs.length > 0 && (
+            <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Pairs well with your plan">
+              <span className="mr-1 flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.14em] text-ink-500">
+                <Lightbulb size={13} className="text-mango-500" /> Pairs well
+              </span>
+              {pairs.map((p) => (
+                <button
+                  key={p.theme.id}
+                  type="button"
+                  title={p.reason}
+                  onClick={() => {
+                    addThemeToPlan(p.theme.id);
+                    toast({ title: 'Added to your plan', body: p.theme.title });
+                  }}
+                  className="chip !py-1.5 !text-[13px]"
+                >
+                  <Plus size={12} /> {p.theme.title}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div>
+          <h3 className="font-display text-xl font-semibold text-ink-900">Places & experiences</h3>
+          {plan.activities.length === 0 ? (
+            <p className="mt-2 text-[14px] text-ink-500">Open any theme and add the places you like the sound of.</p>
+          ) : (
+            <ul className="mt-3 divide-y hairline rounded-lg border hairline" aria-label="Places and experiences in your plan">
+              <AnimatePresence initial={false}>
+                {plan.activities.map((a) => {
+                  const t = getTheme(a.themeId);
+                  const isExp = a.key.startsWith('experience:');
+                  return (
+                    <motion.li key={a.key} layout exit={{ opacity: 0, height: 0 }} className="flex items-center justify-between gap-3 px-4 py-3">
+                      <span className="min-w-0">
+                        <span className="block truncate text-[15px] font-semibold text-ink-900">{a.title}</span>
+                        <span className="block text-[12px] text-ink-500">{isExp ? 'Ready-made day' : t?.title}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          removeActivityFromPlan(a.key);
+                          toast({ title: 'Removed from your plan', body: a.title, tone: 'info' });
+                        }}
+                        className="btn-text shrink-0"
+                        aria-label={`Remove ${a.title} from your plan`}
+                      >
+                        <X size={13} /> Remove
+                      </button>
+                    </motion.li>
+                  );
+                })}
+              </AnimatePresence>
+            </ul>
+          )}
+        </div>
+
+        {(prefs.length > 0 || plan.ideas.length > 0) && (
+          <div>
+            <h3 className="font-display text-xl font-semibold text-ink-900">Your preferences</h3>
+            <p className="mt-2 text-[14px] leading-relaxed text-ink-600">{[...plan.ideas, ...prefs].join(' · ')}</p>
+          </div>
+        )}
+
+        <div className="flex flex-col-reverse gap-3 border-t hairline pt-6 sm:flex-row sm:items-center sm:justify-between">
+          {confirming ? (
+            <span className="flex items-center gap-3 text-[13px]">
+              Clear this plan?
+              <button
+                onClick={() => {
+                  deletePlan(plan.id);
+                  toast({ title: 'Plan cleared', tone: 'info' });
+                }}
+                className="btn-text !text-coral-700"
+              >
+                Clear it
+              </button>
+              <button onClick={() => setConfirming(false)} className="btn-text">Keep</button>
+            </span>
+          ) : (
+            <button onClick={() => setConfirming(true)} className="btn-text self-start">
+              <Trash2 size={13} /> Clear plan
+            </button>
+          )}
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <Link to="/discover" className="btn-secondary btn-sm">
+              <Plus size={14} /> Add more
+            </Link>
+            <Link to={`/plan?plan=${plan.id}`} className="btn-primary btn-sm">
+              {started ? `Continue planning · step ${plan.step + 1} of ${STEPS.length}` : 'Continue to plan & send'} <ArrowRight size={14} />
+            </Link>
+          </div>
+        </div>
+      </div>
+    </motion.div>
   );
 }
 
@@ -200,7 +337,7 @@ function PlanCard({ plan }: { plan: PlanDraft }) {
         )}
       </div>
       <div className="flex flex-1 flex-col p-5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-mango-500">Builder draft · not sent</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-mango-500">Saved draft · not sent</p>
         <p className="mt-1.5 font-display text-xl font-semibold text-ink-900">{title}</p>
         <p className="mt-1 text-[13px] text-ink-500">
           {[occasion, plan.date && formatDate(plan.date), plan.activities.length && `${plan.activities.length} planned activit${plan.activities.length === 1 ? 'y' : 'ies'}`]

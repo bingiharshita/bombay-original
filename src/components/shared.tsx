@@ -10,7 +10,7 @@ export function ExperienceCard({ exp, index = 0 }: { exp: Experience; index?: nu
       <Link
         to={`/experiences/${exp.slug}`}
         className="group flex h-full flex-col"
-        ariaLabel={`${exp.title} — ${exp.category} experience in ${exp.neighbourhood}, from ₹${exp.price.toLocaleString('en-IN')} per guest`}
+        ariaLabel={`${exp.title} — ${exp.category} experience in ${exp.neighbourhood}`}
       >
         <div className="relative aspect-[4/5] overflow-hidden rounded-lg bg-ink-800">
           <img src={exp.image} alt="" loading="lazy" decoding="async" className="img-zoom" />
@@ -30,9 +30,8 @@ export function ExperienceCard({ exp, index = 0 }: { exp: Experience; index?: nu
             {exp.title}
           </h3>
           <p className="mt-2 line-clamp-2 flex-1 text-[15px] leading-relaxed text-ink-600">{exp.tagline}</p>
-          <p className="mt-4 text-sm font-semibold text-ink-900">
-            From ₹{exp.price.toLocaleString('en-IN')}
-            <span className="ml-1 font-normal text-ink-500">per guest</span>
+          <p className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-ink-900">
+            See the day <ArrowRight size={14} className="text-coral-500 transition-transform duration-300 group-hover:translate-x-1" />
           </p>
         </div>
       </Link>

@@ -28,15 +28,14 @@ export default function Experiences() {
       <section className="bg-cream-100 pb-14 pt-16 lg:pb-20 lg:pt-24">
         <div className="container-bx">
           <Reveal>
-            <p className="eyebrow text-coral-600">The collection</p>
+            <p className="eyebrow text-coral-600">Ready-made days</p>
             <MaskedText
               className="mt-3 max-w-3xl font-display text-display-xl font-semibold text-ink-900"
               segments={['Eight ways to fall for ', { text: 'Mumbai', className: 'font-light italic text-coral-500' }]}
             />
             <p className="mt-5 max-w-2xl text-[17px] leading-[1.7] text-ink-600">
-              Every experience below is private, led by a born-and-raised local, and adjustable to
-              your pace. Prices are per guest and include everything we mention — guides, entries,
-              tastings and transport between stops.
+              Eight days we already love — each one private, walked with your guide, and easy to bend
+              around your pace. Pick one as it is, or add it to your plan and mix it with anything else.
             </p>
           </Reveal>
 

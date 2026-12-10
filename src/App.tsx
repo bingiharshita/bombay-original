@@ -5,6 +5,7 @@ import { migrateLegacy } from '@/lib/storage';
 import Nav from '@/components/Nav';
 import Footer from '@/components/Footer';
 import Toaster from '@/components/Toaster';
+import PlanBar from '@/components/PlanBar';
 import { EASE } from '@/components/motion';
 import Home from '@/pages/Home';
 import Experiences from '@/pages/Experiences';
@@ -17,10 +18,10 @@ import About from '@/pages/About';
 import Contact from '@/pages/Contact';
 
 const TITLES: Record<string, string> = {
-  '/': 'Bombay Original — Bespoke Mumbai Experiences',
-  '/experiences': 'Experiences — Bombay Original',
-  '/discover': 'Discover 16 Mumbai themes — Bombay Original',
-  '/plan': 'Custom Builder — Bombay Original',
+  '/': 'Bombay Original — Private Mumbai experiences with a local guide',
+  '/experiences': 'Ready-made days — Bombay Original',
+  '/discover': 'Discover Mumbai: 16 themes — Bombay Original',
+  '/plan': 'Plan an experience — Bombay Original',
   '/plans': 'My Plans — Bombay Original',
   '/about': 'About — Bombay Original',
   '/contact': 'Contact — Bombay Original',
@@ -87,6 +88,7 @@ export default function App() {
             <Routes />
           </main>
           <Footer />
+          <PlanBar />
         </div>
         <Toaster />
       </RouterProvider>

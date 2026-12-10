@@ -4,6 +4,83 @@ All notable changes to Bombay Original. Newest first. Dates are YYYY-MM-DD.
 
 ## [Unreleased]
 
+### 2026-12-10 — Milestone 2.1: guide-first refinement
+**Landing page**
+- The hero keeps its headline and gains new supporting copy and an international welcome ("Visiting Mumbai? · Your personal guide to the city").
+- New "A day in Mumbai" hero: 5 verified photos from dawn to night cross-fade with a slow drift.
+  - The day rail jumps between times of day; there's a pause/play control.
+  - It pauses when off-screen or the tab is hidden, and with reduced motion it starts paused and holds still.
+- The homepage now shows 5 curated themes (street food, heritage, mosques, local life, nature & coast) in an editorial grid. The lead card is larger and each card shows its best time.
+  - New "Explore all 16 discoveries" panel links to `/discover`.
+  - Same data and plan state; no duplicates.
+- New "Your local guide" section replaces "Two people. One very good day." and its numbered steps:
+  - guide portrait (placeholder until supplied) with a rotating promise seal
+  - "One city. One local. Your own Mumbai story."
+  - the "No call centres / no rotating guides / no hand-offs" lines struck through on scroll
+  - "Meet your guide" link, and a secondary one-line Concierge mention
+- Removed the editorial quote section. The closing invitation is updated for travellers from anywhere.
+
+**About**
+- Rebuilt as a short, guide-first page: intro, guide portrait and role, a small Concierge card and CTAs. Removed the two-person profiles, the four-step process and the promises.
+
+**Request a quote**
+- New dependency-free inline `DatePicker`:
+  - selected date in full, past dates disabled, month navigation
+  - arrow, Home/End and PageUp/PageDown keys
+  - Escape closes only the calendar
+- Time-window dropdown replaced by accessible radio cards (arrow keys; selected state with tick). Stored values, labels and the payload are unchanged.
+- Clearer structure: numbered sections, better labels and helper text, stepper hints on their own line, and a submit bar that stays in view.
+- Drawer tabs fit on a 320 px phone.
+
+**Other**
+- New `src/data/guide.ts` as the single source of the guide's real details; new `GuidePortrait` / `PromiseSeal`.
+- Footer: "Meet your guide"; blurb welcomes travellers from everywhere.
+- Removed a mislabelled (Kolkata) taxi photo from the markets gallery data.
+
+**Testing**
+- New 96-check browser suite (mocked Supabase) passes. The 129-check Milestone 2 suite passes again after updating its homepage card count from 16 to 5.
+- Type check, 15/15 unit tests and build pass; lint shows 0 errors.
+
+### 2026-12-10 — Milestone 2: personal-brand UX, design & experience upgrade
+**Brand & copy**
+- Repositioned around two people: the Guide and the Experience Concierge. New About page explains each role and how they work together.
+- Removed invented content: the three named crew members, "eleven designers", "since 2016", hero statistics, the "founding idea" quote and its attribution, and the guide quotes on theme pages. Softened unverifiable claims in the experience copy.
+- Rewrote copy site-wide in a shorter, friendlier voice. "Designer" became "the Concierge", and "Custom Builder" became "Plan an experience".
+
+**Landing page**
+- New personal hero ("Meet Mumbai with someone who calls it home") with Plan / Discover CTAs and a voice shortcut.
+- All 16 themes with Explore and Add to My Plan; a swipeable row on phones.
+- Replaced the Collection, marquee, values and "three ways" sections with: the personal approach, an editorial statement and a closing invitation.
+
+**Discovery**
+- New `ThemeCard`: the photo opens the theme, with a separate animated "Add to My Plan" button and an in-plan frame.
+- Theme pages simplified to: hero + Add, best-time day strip (or a tide note), time to keep aside, clickable neighbourhood chips, places worth exploring, good to know, ready-made days, explore more.
+- Theme data gained a `timeNeeded` per theme, a suggested `duration` per place and verified `image`s for 16 places. Removed copy implying extra guides.
+
+**One plan + sticky bar**
+- All add actions write to the single active plan (`planActions.ts`, `planFeedback.ts`). Places and ready-made experiences are stored as plan items.
+- New `PlanBar`: appears after the first add, shows the count with thumbnails and an "Added" pulse, links to My Plans, sits above the footer and toasts, and is hidden on `/plan` and `/plans`.
+- My Plans now opens with an editable **current plan**: theme chips and place rows with remove, pairing suggestions, Add more, Continue planning, Clear plan.
+- The old combination tray is retired; `bo_selected_themes_v1` is migrated into the plan. The nav badge shows the plan count.
+
+**Preferences**
+- `PreferenceEditor` rebuilt with chips and cards (no dropdowns): activity ideas, duration, pace cards with descriptions, travelling as (with icons), traveller stepper, neighbourhoods, food needs, access needs. Each has "+N more" and "Other" custom entry.
+- New labels: "A couple of hours / Half a day / A full day / Multiple days / Not sure yet"; "Solo / Couple / Friends / Family / With kids / Group / Other". Stored legacy labels are re-labelled automatically.
+
+**Pricing**
+- Removed every price: experience data and type, cards, the experience sidebar, the quote drawer, the theme aside, and the Home, Experiences and planner copy.
+
+**Friction**
+- Contact details already given on this device pre-fill the planner and quote drawer (`lastKnownContact`).
+- Enquiry `interests` include the themes of picked places.
+
+**Fixes**
+- Interpreter: "one of us is vegan" / "two of us are vegetarian" no longer set the group size; "the two of us" / "all four of us" still do.
+- Typo "Kala Ghoda & thepress" fixed.
+
+**Testing**
+- New 129-check browser suite (mocked Supabase), all passing. 15/15 unit tests, type check and build pass; lint 0 errors.
+
 ### 2026-12-10 — Repository preparation & documentation
 - Added `CLAUDE.md` (permanent project guide), `PROJECT_STATUS.md` and this changelog.
 - Extended `.gitignore`: `.env.*` (keeping `.env.example` allowed), key/cert/credential files, Supabase local state, coverage/test/screenshot artefacts, `*.tsbuildinfo`, local Claude settings. Existing entries unchanged.

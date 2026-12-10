@@ -12,7 +12,15 @@
 6. **Never write credentials, keys, tokens, passwords, project URLs/refs or personal data into any documentation file.**
 
 ## Project
-Bombay Original is a site for bespoke, private Mumbai travel experiences. Visitors discover 16 photo-led themes, combine interests, build a custom day (by form, typing or voice) and send an enquiry or quote request. No accounts, no payments, no admin UI on the public site.
+Bombay Original is a **personal** Mumbai travel experience — not an agency or guide marketplace. Visitors discover 16 photo-led themes, add themes/places/ready-made days to one plan, shape it (form, typing or voice) and send an enquiry or quote request. No accounts, no payments, no admin UI on the public site.
+
+### Brand rules (permanent)
+- **One primary guide is the heart of the brand.** Visitors should remember the Guide first: one consistent local, no call centres, no rotating guides, no hand-offs. The **Experience Concierge** is a secondary, behind-the-scenes role (enquiries, logistics, communication) — mention briefly, never with equal prominence. Never add other guides, guide profiles, "our team of experts", "designers", or a crew.
+- The guide's real details live only in `src/data/guide.ts` (`name`, `portrait`, `story` — currently `null`). Never invent a name, background, qualifications or story; while `null`, the site shows a labelled portrait placeholder (`GuidePortrait`). Don't present stock photos of people as the Guide or Concierge.
+- Audience: mostly international visitors. Welcoming wording ("Visiting Mumbai?", "First time in the city?", "travellers from everywhere") — never "foreigners", never exclusive to one nationality.
+- **No prices anywhere** on the public site (no ₹, ranges, "from", per-person rates, pricing badges, or "free" claims). Visitors enquire for a personalised quote.
+- No invented quotes, attributions, founding dates, statistics, opening hours or factual claims. Suggested durations/times are labelled as suggestions.
+- Voice: a knowledgeable local friend — short, warm, conversational; no corporate jargon or long essays.
 
 Originally generated with Bolt (`.bolt/`), then substantially extended with Claude Code.
 
@@ -37,25 +45,30 @@ If `npm install` fails with EACCES, the user's `~/.npm` cache has root-owned fil
 |---|---|
 | App shell, routes, page transitions, titles | `src/App.tsx` |
 | Routes | `/` `/discover` `/discover/:themeId` `/experiences` `/experiences/:slug` `/plan` `/plans` `/about` `/contact` |
-| Themes (16) + pairings | `src/data/themes.ts` (`suggestPairings`, `relatedThemes`) |
+| Themes (16) + pairings | `src/data/themes.ts` (`suggestPairings`, `relatedThemes`; per theme: `bestTime`, `timeNeeded`, `neighbourhoods`, `walkNote` tips, `activities` = places with suggested `duration` and optional verified `image`) |
 | Walk catalogue (8) + image library `IMG` | `src/data/experiences.ts` |
 | Local persistence (versioned, validated) | `src/lib/storage.ts` (`useLocalData()` hook, `migrateLegacy()`) |
 | Supabase client | `src/lib/supabase.ts` (`supabase` may be `null`; check `isSupabaseConfigured`) |
 | Inserts, timeouts, duplicate handling, validation | `src/lib/submit.ts` |
 | Voice/text interpretation (pure, unit-tested) | `src/lib/interpret.ts` + `interpret.test.ts` |
 | Builder steps & validation | `src/lib/enquiry.ts`, `src/pages/Plan.tsx` |
-| Quote drawer + enquiry history | `src/components/QuoteDrawer.tsx` |
-| Voice capture UI | `src/components/VoiceCapture.tsx`, `PreferenceEditor.tsx` |
+| Quote drawer + enquiry history | `src/components/QuoteDrawer.tsx` (inline `DatePicker.tsx` calendar; time-window radio cards — `TIME_WINDOWS` value/label/timeOfDay are the stored/sent values, keep stable) |
+| Guide profile + portrait | `src/data/guide.ts`, `src/components/GuidePortrait.tsx` (+ `PromiseSeal`) |
+| Voice capture UI | `src/components/VoiceCapture.tsx`, `PreferenceEditor.tsx` (chip/card selectors — no dropdowns; shared by builder + voice confirmation) |
+| "Add to My Plan" actions | `src/lib/planActions.ts` (+ `src/components/planFeedback.ts` for toasts); sticky `src/components/PlanBar.tsx`; theme cards `ThemeCard.tsx` |
 | Motion primitives | `src/components/motion.tsx`, `Reveal.tsx` |
 | Toasts / focus trap | `Toaster.tsx`, `src/lib/useFocusTrap.ts` |
 
-localStorage keys: `bo_plans_v2`, `bo_active_plan_v2`, `bo_quote_drafts_v2`, `bo_submitted_v2`, `bo_selected_themes_v1` (legacy `bo_builder_draft_v1` / `bo_saved_enquiries_v1` are migrated then removed). Any change to stored shapes needs a validator update and, if breaking, a new versioned key plus migration.
+localStorage keys: `bo_plans_v2`, `bo_active_plan_v2`, `bo_quote_drafts_v2`, `bo_submitted_v2`. Legacy `bo_builder_draft_v1`, `bo_saved_enquiries_v1` and `bo_selected_themes_v1` (old combination tray) are migrated into the above, then removed. Any change to stored shapes needs a validator update and, if breaking, a new versioned key plus migration.
+
+**One plan store:** every "Add to My Plan" (landing cards, hub, theme page, places, ready-made experiences, neighbourhood chips) writes to the single **active plan** — the same draft the builder edits. Themes → `plan.themes`; places → `plan.activities` (`themeId:activityId`); ready-made days → `plan.activities` (`experience:<slug>`); neighbourhoods → `plan.preferences.neighbourhoods`. Count = themes + activities (`planItemCount`). Never create a parallel store.
 
 ## The seven customer-facing features
 1. **Quote drawer** — real name/email/phone, per-field validation, loading + success states, reference `BO-XXXX-XXXX`, enquiry history (sent vs unsent drafts), duplicate prevention.
 2. **Local drafts** — builder plans and quote drafts autosave; resume, edit, remove (My Plans `/plans`); corrupt stored data is ignored safely.
-3. **Discovery hub** (`/discover`) — all 16 themes, photo-led cards; select vs "Explore" are separate controls.
-4. **Two journeys** — (A) theme page per theme: hero, intro, stops, activities ("Add to my plan"), related themes, walks/quote; (B) multi-select with pairing suggestions → "Combine my interests" pre-populates the builder (`/plan?themes=a,b`).
+3. **Discovery** — all 16 themes as photo cards on the landing page and `/discover`; each card has "Explore" (opens theme) and "Add to My Plan" (sibling controls).
+4. **Two journeys** — (A) theme page: visual intro + Add, best time (day strip), time to keep aside, neighbourhood chips, places worth exploring (photo if verified, suggested duration, Add), good to know, explore more; (B) multi-theme plan with pairing suggestions (hub, My Plans, builder) → builder pre-populated (`/plan?themes=a,b` still supported).
+   - **Sticky plan bar** (`PlanBar`) appears once anything is added (hidden on `/plan` and `/plans`), links to **My Plans**, where items can be reviewed, removed, extended or continued.
 5. **Voice builder** — button text "Tell Us What You'd Love to Experience"; browser Web Speech API only (no paid AI); permission check, listening animation, recording indicator + timer, stop, live transcript, editable text, retry, clear, privacy notice.
 6. **Smart interpretation** — whole-word, negation-aware matching against fixed vocabularies. **Never invent** neighbourhoods, places, dates, times, counts, dietary or accessibility needs. Results go to an editable confirmation; nothing changes until "Apply My Preferences", then a success state.
 7. **Text fallback** — unsupported browser or denied mic → friendly message and the same flow by typing.
@@ -73,6 +86,9 @@ Content must be factually accurate for Mumbai (real places, correct neighbourhoo
 - Reusable classes live in `src/index.css` (`btn-*`, `chip`, `surface`, `lede`, `link-underline`, `img-zoom`, `scrim-b`, `container-wide`, …). Reuse before inventing.
 - **Motion rules:** use `motion/react` (`motion`, `AnimatePresence`, `useScroll`, `useTransform`, `layoutId`). Shared easings `EASE` / `EASE_CINEMA` and primitives `MaskedText`, `FadeUp`, `Stagger`, `ParallaxImage`, `HeroImage` in `src/components/motion.tsx`. App is wrapped in `<MotionConfig reducedMotion="user">`; every new animation must stay usable with reduced motion. Animate transform/opacity only. Don't put Tailwind `translate-*` on elements Motion transforms (use margin instead).
 - Preserve existing UI, animations and styling unless the user asks for changes.
+- Landing page is deliberately minimal: hero ("A day in Mumbai" photo sequence dawn→night with day rail, pause control, static under reduced motion) → 5 curated themes (`CURATED` in `Home.tsx`) + "Explore all 16 discoveries" → "Your local guide" section → closing invitation. Don't add sections just to fill space. Hero captions must describe exactly what each photo shows.
+- Preferences use chips/cards (tap again to deselect) with an "Other" custom entry; keep labels in sync with `src/lib/interpret.ts` option lists.
+- Contact details already given on this device are pre-filled (`lastKnownContact()`); don't make visitors retype.
 
 ## Supabase (existing integration)
 - Client uses `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` from `.env` (never read or print `.env`).

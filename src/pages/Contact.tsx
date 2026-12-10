@@ -66,8 +66,8 @@ export default function Contact() {
               Talk to a human in <em className="font-light italic text-coral-500">Mumbai</em>.
             </h1>
             <p className="mt-5 max-w-md text-[17px] leading-[1.7] text-ink-600">
-              Questions about a route, a dietary need, a surprise anniversary? Write to us — the
-              person replying has walked every street we sell.
+              A question about a route, a food need, a surprise anniversary? Write in — your message goes
+              straight to the Experience Concierge, not a call centre.
             </p>
 
             <div className="mt-10 space-y-5">
@@ -77,7 +77,7 @@ export default function Contact() {
                 { icon: MapPin, label: 'Kala Ghoda, Fort, Mumbai 400001', sub: 'Visits by appointment' },
               ].map(({ icon: Icon, label, sub }) => (
                 <div key={label} className="flex items-start gap-4">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-coral-500 shadow-soft">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-coral-500 shadow-soft">
                     <Icon size={19} />
                   </span>
                   <div>
@@ -91,8 +91,8 @@ export default function Contact() {
             <div className="mt-10 space-y-4 rounded-lg border border-ink-900/10 bg-white p-6">
               <p className="flex items-start gap-3 text-[15px] text-ink-700">
                 <MessageCircleQuestion size={18} className="mt-0.5 shrink-0 text-peacock-500" />
-                Want to book rather than ask? The fastest route is the experience builder — it
-                reaches the same inbox with your dates attached.
+                Already know roughly what you want? The planner reaches the same person, with your
+                dates and picks already attached.
               </p>
               <Link to="/plan" className="btn-secondary w-full">
                 <CalendarCheck size={16} /> Plan an experience instead

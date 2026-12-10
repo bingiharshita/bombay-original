@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Link, useRouter } from '@/lib/router';
 import { Menu, X, ArrowRight, Bookmark } from 'lucide-react';
 import { useLocalData } from '@/lib/storage';
+import { planItemCount } from '@/lib/planActions';
 import { useFocusTrap } from '@/lib/useFocusTrap';
 import { EASE } from '@/components/motion';
 
@@ -18,8 +19,9 @@ export default function Nav() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
-  const { plans, quoteDrafts, submitted } = useLocalData();
-  const planCount = plans.length + quoteDrafts.length + submitted.length;
+  const { activePlan } = useLocalData();
+  // Same number the sticky plan bar shows: things added to the current plan.
+  const planCount = planItemCount(activePlan);
 
   // Pages with a full-bleed photographic hero get a transparent bar at the top.
   const darkHero = path === '/' || (path.startsWith('/discover/') && path.length > '/discover/'.length) || path.startsWith('/experiences/');

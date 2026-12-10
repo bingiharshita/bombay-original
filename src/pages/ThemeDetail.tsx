@@ -1,27 +1,41 @@
 import { useEffect, useState } from 'react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
-  ArrowLeft, ArrowRight, ArrowUpRight, Check, Clock, Compass, MapPin, Plus, Quote, Footprints, Layers,
+  ArrowLeft, ArrowRight, ArrowUpRight, Check, Clock, Hourglass, Info, MapPin, Moon, Plus, Sun, Sunrise, Sunset, Waves,
 } from 'lucide-react';
 import { themes, getTheme, suggestPairings } from '@/data/themes';
+import type { Theme, ThemeActivity } from '@/data/themes';
 import { experiences } from '@/data/experiences';
 import { Link, useRouter } from '@/lib/router';
+import { useLocalData } from '@/lib/storage';
 import { Reveal } from '@/components/Reveal';
-import { ExperienceCard } from '@/components/shared';
-import { EASE, FadeUp, HeroImage, MaskedText, ParallaxImage, Stagger, StaggerItem } from '@/components/motion';
+import { EASE, FadeUp, HeroImage, MaskedText, Stagger, StaggerItem } from '@/components/motion';
 import QuoteDrawer from '@/components/QuoteDrawer';
 import type { QuoteTarget } from '@/components/QuoteDrawer';
-import { toast } from '@/components/Toaster';
-import { loadSelectedThemes, saveSelectedThemes, useLocalData } from '@/lib/storage';
-import { activePlanActivityKeys, addActivityToPlan, addThemeToPlan, removeActivityFromPlan } from '@/lib/planActions';
+import { toggleActivityWithFeedback, toggleNeighbourhoodWithFeedback, toggleThemeWithFeedback } from '@/components/planFeedback';
+
+/* ── Best time: turn the written recommendation into a simple day strip ── */
+const DAY_PARTS = [
+  { key: 'morning', label: 'Morning', icon: Sunrise, match: /sunrise|early|morning|dawn/i },
+  { key: 'afternoon', label: 'Afternoon', icon: Sun, match: /afternoon|midday/i },
+  { key: 'evening', label: 'Evening', icon: Sunset, match: /evening|dusk|sunset/i },
+  { key: 'night', label: 'Night', icon: Moon, match: /night|9 pm|late/i },
+] as const;
+
+function bestParts(bestTime: string) {
+  // "Late morning" is still morning, not night.
+  const text = bestTime.replace(/late morning/i, 'morning');
+  return DAY_PARTS.filter((p) => p.match.test(text)).map((p) => p.key);
+}
 
 export default function ThemeDetail({ id }: { id: string }) {
   const { navigate, query } = useRouter();
   const theme = getTheme(id);
   const [quoteOpen, setQuoteOpen] = useState(false);
-  const local = useLocalData(); // re-render when the plan or selection changes
-  const planKeys = activePlanActivityKeys();
-  const inCombination = local.selectedThemes.includes(id);
+  const { activePlan } = useLocalData();
+  const planKeys = activePlan?.activities.map((a) => a.key) ?? [];
+  const themeInPlan = activePlan?.themes.includes(id) ?? false;
+  const chosenAreas = activePlan?.preferences.neighbourhoods ?? [];
 
   // Deep link: /discover/<id>?quote=open resumes a saved quote draft.
   useEffect(() => {
@@ -43,69 +57,37 @@ export default function ThemeDetail({ id }: { id: string }) {
   }
 
   const index = themes.findIndex((t) => t.id === theme.id);
-  const prev = themes[(index - 1 + themes.length) % themes.length];
-  const next = themes[(index + 1) % themes.length];
-  const flip = index % 2 === 1; // alternate compositions so pages don't feel templated
+  const parts = bestParts(theme.bestTime);
+  const tidal = /tide/i.test(theme.bestTime);
+  const tips = theme.walkNote.split(/(?<=[.;])\s+/).map((t) => t.replace(/;$/, '.').trim()).filter(Boolean);
   const walks = theme.experienceSlugs
     .map((s) => experiences.find((e) => e.slug === s))
     .filter((e): e is NonNullable<typeof e> => !!e);
-  const pairs = suggestPairings([theme.id]).slice(0, 3);
+  const related = suggestPairings([theme.id]).slice(0, 3);
 
   const quoteTarget: QuoteTarget = {
-    title: `${theme.title} — Private Walk`,
-    price: 4400,
-    duration: '3–4 hours (flexible)',
+    title: `${theme.title} — a private day`,
+    duration: theme.timeNeeded,
     neighbourhood: theme.neighbourhoods.slice(0, 2).join(' & '),
     image: theme.image,
     path: `/discover/${theme.id}`,
   };
 
-  const toggleActivity = (activityId: string, title: string) => {
-    const key = `${theme.id}:${activityId}`;
-    if (planKeys.includes(key)) {
-      removeActivityFromPlan(key);
-      toast({ title: 'Removed from your plan', body: title, tone: 'info' });
-    } else {
-      addActivityToPlan({ key, title, themeId: theme.id });
-      toast({ title: 'Added to your plan', body: title, action: { label: 'Open the Custom Builder', to: '/plan' } });
-    }
-  };
-
-  const buildWithTheme = () => {
-    addThemeToPlan(theme.id);
-    navigate('/plan');
-  };
-
-  const toggleCombination = () => {
-    const current = loadSelectedThemes();
-    if (current.includes(theme.id)) {
-      saveSelectedThemes(current.filter((x) => x !== theme.id));
-      toast({ title: 'Removed from your combination', tone: 'info' });
-    } else {
-      saveSelectedThemes([...current, theme.id]);
-      toast({
-        title: `${theme.title} added to your combination`,
-        body: `${current.length + 1} theme${current.length ? 's' : ''} selected`,
-        action: { label: 'Back to the discovery hub', to: '/discover' },
-      });
-    }
-  };
-
   return (
     <article>
-      {/* ── Hero ───────────────────────────────────────────── */}
-      <section className="relative h-[86svh] min-h-[560px] overflow-hidden bg-ink-900">
+      {/* ── 1. Visual introduction ─────────────────────────── */}
+      <section className="relative h-[82svh] min-h-[540px] overflow-hidden bg-ink-900">
         <HeroImage key={theme.id} src={theme.image} alt={`${theme.title}, Mumbai`} />
-        <div className="absolute inset-0 bg-gradient-to-t from-ink-900 via-ink-900/40 to-ink-900/20" />
-        <div className={`container-wide relative flex h-full flex-col justify-end pb-12 lg:pb-16 ${flip ? 'lg:items-end lg:text-right' : ''}`}>
+        <div className="absolute inset-0 bg-gradient-to-t from-ink-900 via-ink-900/35 to-ink-900/15" />
+        <div className="container-wide relative flex h-full flex-col justify-end pb-12 lg:pb-16">
           <FadeUp>
-            <Link to="/discover" className="mb-8 inline-flex items-center gap-2 text-sm font-medium text-white/75 transition-colors hover:text-white">
+            <Link to="/discover" className="-ml-3 mb-6 inline-flex min-h-[44px] items-center gap-2 rounded-full px-3 text-sm font-medium text-white/75 transition-colors hover:text-white">
               <ArrowLeft size={16} /> All 16 themes
             </Link>
           </FadeUp>
           <FadeUp delay={0.15}>
             <p className="eyebrow text-mango-300">
-              Theme {String(index + 1).padStart(2, '0')} / 16 · {theme.kicker}
+              {String(index + 1).padStart(2, '0')} / 16 · {theme.kicker}
             </p>
           </FadeUp>
           <MaskedText
@@ -115,186 +97,172 @@ export default function ThemeDetail({ id }: { id: string }) {
             delay={0.25}
           />
           <FadeUp delay={0.6}>
-            <p className={`mt-5 max-w-xl text-lg leading-relaxed text-white/80 ${flip ? 'lg:ml-auto' : ''}`}>{theme.teaser}</p>
+            <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/80">{theme.teaser}</p>
+          </FadeUp>
+          <FadeUp delay={0.75}>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <motion.button
+                type="button"
+                onClick={() => toggleThemeWithFeedback(theme.id, theme.title)}
+                aria-pressed={themeInPlan}
+                whileTap={{ scale: 0.96 }}
+                className={themeInPlan ? 'btn-ghost-light !border-coral-400 !bg-coral-500 !text-white' : 'btn-primary'}
+              >
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.span key={String(themeInPlan)} initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.4, opacity: 0 }} transition={{ duration: 0.2 }} className="flex">
+                    {themeInPlan ? <Check size={17} strokeWidth={3} /> : <Plus size={17} strokeWidth={2.5} />}
+                  </motion.span>
+                </AnimatePresence>
+                {themeInPlan ? 'In your plan' : 'Add to My Plan'}
+              </motion.button>
+              <button type="button" onClick={() => setQuoteOpen(true)} className="btn-ghost-light">
+                Ask about a private day
+              </button>
+            </div>
           </FadeUp>
         </div>
       </section>
 
-      {/* ── Meta strip ─────────────────────────────────────── */}
+      {/* ── 2. At a glance: best time + time needed ────────── */}
       <section className="border-b hairline bg-cream-50">
-        <div className="container-wide grid grid-cols-1 divide-y hairline sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-          <Meta icon={<Clock size={16} />} label="Best time" value={theme.bestTime} />
-          <Meta icon={<MapPin size={16} />} label="Neighbourhoods" value={theme.neighbourhoods.join(' · ')} />
-          <Meta icon={<Footprints size={16} />} label="Good to know" value={theme.walkNote} />
-        </div>
-      </section>
-
-      {/* ── Intro + local voice ────────────────────────────── */}
-      <section className="bg-cream-50 py-20 lg:py-28">
-        <div className="container-bx grid gap-14 lg:grid-cols-[1.5fr_1fr] lg:gap-20">
-          <Reveal>
-            <p className="font-display text-[1.6rem] font-light leading-[1.45] text-ink-800 text-pretty sm:text-[1.9rem]">
-              <span className="float-left mr-3 mt-1 font-display text-[4.5rem] font-semibold leading-[0.8] text-coral-500">
-                {theme.intro.charAt(0)}
-              </span>
-              {theme.intro.slice(1)}
+        <div className="container-wide grid gap-px bg-ink-900/[0.06] md:grid-cols-[1.4fr_1fr]">
+          <div className="bg-cream-50 py-7 md:pr-10">
+            <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-500">
+              <Clock size={14} className="text-coral-500" /> Best time
             </p>
-          </Reveal>
-          <Reveal delay={150} className="lg:pt-3">
-            <figure className="border-l-2 border-coral-500 pl-6">
-              <Quote size={22} className="text-coral-400" aria-hidden="true" />
-              <blockquote className="mt-3 font-display text-xl italic leading-snug text-ink-800">{theme.localVoice}</blockquote>
-              <figcaption className="mt-4 text-[12px] font-semibold uppercase tracking-[0.18em] text-ink-500">A Bombay Original guide</figcaption>
-            </figure>
-          </Reveal>
-        </div>
-      </section>
-
-      {/* ── Gallery ────────────────────────────────────────── */}
-      {theme.gallery.length > 0 && (
-        <section className="bg-cream-50 pb-20 lg:pb-28" aria-label={`${theme.title} photographs`}>
-          <div className={`container-wide grid gap-4 ${theme.gallery.length >= 2 ? 'md:grid-cols-[1.6fr_1fr]' : ''}`}>
-            <Reveal className={flip ? 'md:order-2' : ''}>
-              <ParallaxImage src={theme.gallery[0]} alt={`${theme.title} in Mumbai`} className="aspect-[4/3] rounded-lg md:aspect-auto md:h-full md:min-h-[440px]" />
-            </Reveal>
-            {theme.gallery.length >= 2 && (
-              <div className="grid gap-4">
-                {theme.gallery.slice(1, 3).map((src, i) => (
-                  <Reveal key={src} delay={120 * (i + 1)}>
-                    <ParallaxImage src={src} alt={`${theme.title} — scene ${i + 2}`} className="aspect-[16/10] rounded-lg" strength={6} />
-                  </Reveal>
-                ))}
-              </div>
+            <p className="mt-2 font-display text-2xl font-semibold text-ink-900">{theme.bestTime}</p>
+            {tidal ? (
+              <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-peacock-100 px-3 py-1.5 text-[13px] font-medium text-peacock-700">
+                <Waves size={14} /> Depends on the tide — the Concierge checks the tables for your date
+              </p>
+            ) : (
+              <ul className="mt-4 grid max-w-md grid-cols-4 gap-1.5" aria-label="Best part of the day">
+                {DAY_PARTS.map((p) => {
+                  const on = parts.includes(p.key);
+                  return (
+                    <li
+                      key={p.key}
+                      className={`flex flex-col items-center gap-1 rounded-md py-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] ${
+                        on ? 'bg-ink-900 text-mango-300' : 'bg-ink-900/[0.04] text-ink-500/60'
+                      }`}
+                    >
+                      <p.icon size={17} aria-hidden="true" />
+                      {p.label}
+                      <span className="sr-only">{on ? ' — recommended' : ''}</span>
+                    </li>
+                  );
+                })}
+              </ul>
             )}
           </div>
-        </section>
-      )}
-
-      {/* ── Stops + activities + aside ─────────────────────── */}
-      <section className="bg-cream-100 py-20 lg:py-28">
-        <div className="container-bx grid gap-14 lg:grid-cols-[1.45fr_1fr] lg:gap-16">
-          <div>
-            <Reveal>
-              <p className="section-index">I.</p>
-              <h2 className="mt-1 font-display text-display-md font-semibold text-ink-900">Three places that define it</h2>
-            </Reveal>
-            <Stagger as="ol" className="mt-8 border-t hairline">
-              {theme.stops.map((stop, i) => (
-                <StaggerItem as="li" key={stop} className="group flex items-baseline gap-6 border-b hairline py-5">
-                  <span className="font-display text-sm italic text-coral-600">{String(i + 1).padStart(2, '0')}</span>
-                  <span className="font-display text-xl font-medium text-ink-900 transition-transform duration-500 ease-soft group-hover:translate-x-1.5 sm:text-2xl">
-                    {stop}
-                  </span>
-                </StaggerItem>
-              ))}
-            </Stagger>
-
-            <Reveal className="mt-20">
-              <p className="section-index">II.</p>
-              <h2 className="mt-1 font-display text-display-md font-semibold text-ink-900">Things to do</h2>
-              <p className="mt-3 max-w-lg text-[15px] text-ink-600">
-                Add any of these to your plan — they’ll be waiting in the Custom Builder, saved on this device.
-              </p>
-            </Reveal>
-            <Stagger className="mt-8 grid gap-3 sm:grid-cols-2">
-              {theme.activities.map((a) => {
-                const added = planKeys.includes(`${theme.id}:${a.id}`);
-                return (
-                  <StaggerItem key={a.id}>
-                    <div className={`flex h-full flex-col rounded-lg p-5 transition-colors duration-300 ${added ? 'bg-ink-900 text-cream-50' : 'bg-white ring-1 ring-ink-900/[0.06]'}`}>
-                      <p className={`font-display text-lg font-semibold ${added ? 'text-white' : 'text-ink-900'}`}>{a.title}</p>
-                      <p className={`mt-1 flex-1 text-[14px] leading-relaxed ${added ? 'text-cream-200/70' : 'text-ink-600'}`}>{a.description}</p>
-                      <button
-                        onClick={() => toggleActivity(a.id, a.title)}
-                        aria-pressed={added}
-                        className={`mt-4 inline-flex items-center gap-1.5 self-start rounded-full px-4 py-2 text-[13px] font-semibold transition-all active:scale-95 ${
-                          added ? 'bg-white/10 text-white hover:bg-white/20' : 'bg-cream-200 text-ink-900 hover:bg-coral-500 hover:text-white'
-                        }`}
-                      >
-                        <motion.span key={String(added)} initial={{ scale: 0.5, rotate: -45 }} animate={{ scale: 1, rotate: 0 }} transition={{ duration: 0.3, ease: EASE }}>
-                          {added ? <Check size={14} strokeWidth={3} /> : <Plus size={14} />}
-                        </motion.span>
-                        {added ? 'In your plan' : 'Add to my plan'}
-                      </button>
-                    </div>
-                  </StaggerItem>
-                );
-              })}
-            </Stagger>
+          <div className="bg-cream-50 py-7 md:pl-10">
+            <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-500">
+              <Hourglass size={14} className="text-coral-500" /> Keep aside
+            </p>
+            <p className="mt-2 font-display text-2xl font-semibold text-ink-900">{theme.timeNeeded}</p>
+            <p className="mt-2 text-[13px] text-ink-500">Our suggestion — it stretches or shrinks to suit you.</p>
           </div>
-
-          <aside className="lg:sticky lg:top-28 lg:self-start">
-            <Reveal>
-              <div className="overflow-hidden rounded-lg bg-ink-900 text-cream-50 shadow-lifted">
-                <div className="p-7">
-                  <p className="eyebrow text-mango-300">Make it yours</p>
-                  <p className="mt-3 font-display text-2xl font-semibold leading-snug">
-                    A private {theme.title.split(' & ')[0].toLowerCase()} day, designed around you.
-                  </p>
-                  <p className="mt-3 text-[14px] leading-relaxed text-cream-200/70">
-                    From ₹4,400 per guest. Nothing is charged until you approve the plan.
-                  </p>
-                </div>
-                <div className="space-y-3 border-t border-white/10 p-7">
-                  <button onClick={() => setQuoteOpen(true)} className="btn-primary w-full">
-                    Request personalised quote <ArrowRight size={16} />
-                  </button>
-                  <button onClick={buildWithTheme} className="btn-ghost-light w-full">
-                    <Compass size={16} /> Build a custom day with it
-                  </button>
-                  <button
-                    onClick={toggleCombination}
-                    aria-pressed={inCombination}
-                    className="flex w-full items-center justify-center gap-2 py-2 text-[13px] font-semibold text-cream-200/70 transition-colors hover:text-white"
-                  >
-                    {inCombination ? <Check size={14} /> : <Layers size={14} />}
-                    {inCombination ? 'In your theme combination' : 'Add to a theme combination'}
-                  </button>
-                </div>
-              </div>
-            </Reveal>
-          </aside>
         </div>
       </section>
 
-      {/* ── Walks ──────────────────────────────────────────── */}
-      <section className="bg-cream-50 py-20 lg:py-28">
-        <div className="container-bx">
+      {/* ── 3. Neighbourhoods ─────────────────────────────── */}
+      <section className="bg-cream-50 pt-14 lg:pt-20">
+        <div className="container-wide">
           <Reveal>
-            <p className="section-index">III.</p>
-            <h2 className="mt-1 font-display text-display-md font-semibold text-ink-900">Curated walks in this world</h2>
+            <h2 className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-500">
+              <MapPin size={14} className="text-coral-500" /> Neighbourhoods
+            </h2>
           </Reveal>
-          {walks.length > 0 ? (
-            <div className="mt-10 grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
-              {walks.map((e, i) => (
-                <ExperienceCard key={e.slug} exp={e} index={i} />
+          <Stagger className="mt-4 flex flex-wrap gap-2.5" stagger={0.05}>
+            {theme.neighbourhoods.map((n) => {
+              const on = chosenAreas.includes(n);
+              return (
+                <StaggerItem key={n}>
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.95 }}
+                    onClick={() => toggleNeighbourhoodWithFeedback(n)}
+                    aria-pressed={on}
+                    aria-label={`${n}${on ? ' — in your plan’s preferences' : ' — add to your plan’s preferences'}`}
+                    className={`inline-flex min-h-[44px] items-center gap-2 rounded-full px-5 text-[15px] font-medium transition-colors duration-300 ${
+                      on ? 'bg-ink-900 text-cream-50' : 'bg-white text-ink-900 ring-1 ring-ink-900/10 hover:ring-ink-900/40'
+                    }`}
+                  >
+                    {on ? <Check size={14} strokeWidth={3} className="text-mango-300" /> : <MapPin size={14} className="text-coral-500" />}
+                    {n}
+                  </motion.button>
+                </StaggerItem>
+              );
+            })}
+          </Stagger>
+          <p className="mt-3 text-[13px] text-ink-500">Tap a neighbourhood to note it in your plan.</p>
+        </div>
+      </section>
+
+      {/* ── 4. Places worth exploring ─────────────────────── */}
+      <section className="bg-cream-50 py-16 lg:py-24">
+        <div className="container-wide">
+          <Reveal className="flex flex-wrap items-end justify-between gap-4">
+            <h2 className="font-display text-display-md font-semibold text-ink-900">Places worth exploring</h2>
+            <p className="max-w-sm text-[13px] text-ink-500">Times are suggestions, not schedules — your guide adjusts on the day.</p>
+          </Reveal>
+          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {theme.activities.map((a, i) => (
+              <PlaceCard
+                key={a.id}
+                theme={theme}
+                activity={a}
+                index={i}
+                inPlan={planKeys.includes(`${theme.id}:${a.id}`)}
+              />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── 5. Good to know ───────────────────────────────── */}
+      <section className="bg-cream-100 py-14 lg:py-20">
+        <div className="container-wide grid gap-8 md:grid-cols-[1fr_2fr] md:gap-16">
+          <Reveal>
+            <h2 className="flex items-center gap-2 font-display text-2xl font-semibold text-ink-900">
+              <Info size={20} className="text-coral-500" /> Good to know
+            </h2>
+          </Reveal>
+          <Stagger as="ul" className="space-y-3">
+            {tips.map((t) => (
+              <StaggerItem as="li" key={t} className="flex gap-3 text-[16px] leading-relaxed text-ink-700">
+                <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-coral-500" /> {t}
+              </StaggerItem>
+            ))}
+          </Stagger>
+        </div>
+        {walks.length > 0 && (
+          <div className="container-wide mt-12 border-t hairline pt-8">
+            <p className="text-[13px] font-semibold uppercase tracking-[0.16em] text-ink-500">Prefer a ready-made day?</p>
+            <div className="mt-4 flex flex-wrap gap-3">
+              {walks.map((w) => (
+                <Link key={w.slug} to={`/experiences/${w.slug}`} className="group inline-flex items-center gap-3 rounded-full bg-white py-1.5 pl-1.5 pr-5 shadow-soft ring-1 ring-ink-900/[0.06] transition-shadow hover:shadow-card">
+                  <img src={w.image} alt="" loading="lazy" className="h-10 w-10 rounded-full object-cover" />
+                  <span className="text-[15px] font-semibold text-ink-900 group-hover:text-coral-600">{w.title}</span>
+                  <ArrowRight size={14} className="text-coral-500 transition-transform group-hover:translate-x-0.5" />
+                </Link>
               ))}
             </div>
-          ) : (
-            <Reveal className="mt-8 max-w-2xl rounded-lg bg-white p-7 ring-1 ring-ink-900/[0.06]">
-              <p className="text-[16px] leading-relaxed text-ink-700">
-                This theme is designed privately for each guest rather than as a fixed walk. Request a quote and a designer
-                will build the route around your dates and interests.
-              </p>
-              <button onClick={() => setQuoteOpen(true)} className="btn-dark mt-5">
-                Request personalised quote <ArrowRight size={16} />
-              </button>
-            </Reveal>
-          )}
-        </div>
+          </div>
+        )}
       </section>
 
-      {/* ── Pairs well with ────────────────────────────────── */}
-      {pairs.length > 0 && (
-        <section className="bg-cream-100 py-20 lg:py-28">
-          <div className="container-bx">
-            <Reveal>
-              <p className="section-index">IV.</p>
-              <h2 className="mt-1 font-display text-display-md font-semibold text-ink-900">Pairs beautifully with</h2>
+      {/* ── 6. Explore more ───────────────────────────────── */}
+      {related.length > 0 && (
+        <section className="bg-cream-50 py-16 lg:py-24" aria-labelledby="more-heading">
+          <div className="container-wide">
+            <Reveal className="flex flex-wrap items-end justify-between gap-4">
+              <h2 id="more-heading" className="font-display text-display-md font-semibold text-ink-900">Explore more</h2>
+              <Link to="/discover" className="btn-text">All 16 themes <ArrowRight size={14} /></Link>
             </Reveal>
-            <div className="mt-10 grid gap-6 md:grid-cols-3">
-              {pairs.map((p, i) => (
-                <Reveal key={p.theme.id} delay={i * 100}>
+            <div className="mt-8 grid gap-5 sm:grid-cols-3">
+              {related.map((p, i) => (
+                <Reveal key={p.theme.id} delay={i * 90}>
                   <Link to={`/discover/${p.theme.id}`} className="group block">
                     <div className="relative aspect-[16/11] overflow-hidden rounded-lg bg-ink-800">
                       <img src={p.theme.image} alt="" loading="lazy" className="img-zoom" />
@@ -302,8 +270,8 @@ export default function ThemeDetail({ id }: { id: string }) {
                         <ArrowUpRight size={16} />
                       </span>
                     </div>
-                    <p className="mt-4 font-display text-xl font-semibold text-ink-900 group-hover:text-coral-600">{p.theme.title}</p>
-                    <p className="mt-1 text-[14px] leading-relaxed text-ink-600">{p.reason}</p>
+                    <p className="mt-3 font-display text-xl font-semibold text-ink-900 group-hover:text-coral-600">{p.theme.title}</p>
+                    <p className="mt-1 line-clamp-2 text-[14px] leading-relaxed text-ink-600">{p.reason}</p>
                   </Link>
                 </Reveal>
               ))}
@@ -312,38 +280,57 @@ export default function ThemeDetail({ id }: { id: string }) {
         </section>
       )}
 
-      {/* ── Prev / next ────────────────────────────────────── */}
-      <nav className="grid border-t hairline bg-cream-50 sm:grid-cols-2" aria-label="More themes">
-        {[{ t: prev, dir: 'Previous' }, { t: next, dir: 'Next' }].map(({ t, dir }) => (
-          <Link
-            key={dir}
-            to={`/discover/${t.id}`}
-            className={`group flex items-center gap-5 px-6 py-8 transition-colors hover:bg-cream-100 sm:px-12 ${dir === 'Next' ? 'sm:flex-row-reverse sm:border-l sm:text-right hairline' : ''}`}
-          >
-            <span className="h-16 w-16 shrink-0 overflow-hidden rounded-md">
-              <img src={t.image} alt="" loading="lazy" className="img-zoom" />
-            </span>
-            <span>
-              <span className="block text-[11px] font-semibold uppercase tracking-[0.2em] text-ink-500">{dir} theme</span>
-              <span className="mt-1 block font-display text-xl font-semibold text-ink-900 group-hover:text-coral-600">{t.title}</span>
-            </span>
-          </Link>
-        ))}
-      </nav>
-
       <QuoteDrawer open={quoteOpen} target={quoteTarget} onClose={() => setQuoteOpen(false)} />
     </article>
   );
 }
 
-function Meta({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+function PlaceCard({ theme, activity: a, index, inPlan }: { theme: Theme; activity: ThemeActivity; index: number; inPlan: boolean }) {
+  const key = `${theme.id}:${a.id}`;
   return (
-    <div className="flex items-start gap-3 py-5 sm:px-6 sm:first:pl-0">
-      <span className="mt-0.5 text-coral-500">{icon}</span>
-      <div>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-500">{label}</p>
-        <p className="mt-1 text-[14px] leading-snug text-ink-800">{value}</p>
+    <motion.article
+      initial={{ opacity: 0, y: 28 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: '0px 0px -40px 0px' }}
+      transition={{ duration: 0.7, ease: EASE, delay: (index % 3) * 0.08 }}
+      className={`group flex flex-col overflow-hidden rounded-lg bg-white ring-1 transition-shadow duration-500 hover:shadow-card ${inPlan ? 'ring-2 ring-coral-500' : 'ring-ink-900/[0.06]'}`}
+    >
+      <div className="relative aspect-[16/10] overflow-hidden bg-ink-900">
+        {a.image ? (
+          <img src={a.image} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-[1.2s] ease-cinema group-hover:scale-[1.05]" />
+        ) : (
+          // No photo of this exact place: a softened, tinted version of the theme photo (decorative only).
+          <div className="relative h-full w-full">
+            <img src={theme.image} alt="" loading="lazy" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-[2px] grayscale-[40%]" />
+            <span className="absolute inset-0 bg-gradient-to-br from-coral-500/30 via-ink-900/40 to-ink-900/80" />
+            <span className="absolute right-5 top-3 font-display text-7xl font-light italic text-white/70">{String(index + 1).padStart(2, '0')}</span>
+          </div>
+        )}
+        <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-cream-50/95 px-3 py-1 text-[12px] font-semibold text-ink-800">
+          <Clock size={12} className="text-coral-500" /> <span className="sr-only">Suggested time:</span> {a.duration}
+        </span>
       </div>
-    </div>
+      <div className="flex flex-1 flex-col p-5">
+        <h3 className="font-display text-xl font-semibold leading-snug text-ink-900">{a.title}</h3>
+        <p className="mt-1.5 flex-1 text-[15px] leading-relaxed text-ink-600">{a.description}</p>
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.95 }}
+          onClick={() => toggleActivityWithFeedback({ key, title: a.title, themeId: theme.id }, inPlan)}
+          aria-pressed={inPlan}
+          aria-label={inPlan ? `${a.title} is in your plan — remove it` : `Add ${a.title} to my plan`}
+          className={`mt-4 inline-flex items-center gap-1.5 self-start rounded-full px-4 py-2 text-[13px] font-semibold transition-colors duration-300 ${
+            inPlan ? 'bg-coral-500 text-white' : 'bg-cream-200 text-ink-900 hover:bg-ink-900 hover:text-white'
+          }`}
+        >
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span key={String(inPlan)} initial={{ scale: 0.4, rotate: -45 }} animate={{ scale: 1, rotate: 0 }} exit={{ scale: 0.4 }} transition={{ duration: 0.2 }} className="flex">
+              {inPlan ? <Check size={14} strokeWidth={3} /> : <Plus size={14} />}
+            </motion.span>
+          </AnimatePresence>
+          {inPlan ? 'In your plan' : 'Add to My Plan'}
+        </motion.button>
+      </div>
+    </motion.article>
   );
 }

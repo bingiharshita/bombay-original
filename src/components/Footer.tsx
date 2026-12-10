@@ -6,12 +6,12 @@ const exploreLinks = [
   { to: '/experiences', label: 'All experiences' },
   { to: '/experiences?cat=Food', label: 'Food walks' },
   { to: '/experiences?cat=Heritage', label: 'Heritage trails' },
-  { to: '/plan', label: 'Build a custom day' },
+  { to: '/plan', label: 'Plan an experience' },
   { to: '/plans', label: 'My Plans' },
 ];
 
 const companyLinks = [
-  { to: '/about', label: 'About us' },
+  { to: '/about', label: 'Meet your guide' },
   { to: '/contact', label: 'Contact' },
 
 ];
@@ -25,7 +25,7 @@ export default function Footer() {
             Bombay<span className="font-light italic text-coral-400"> Original</span>
           </Link>
           <p className="mt-4 max-w-sm text-[15px] leading-relaxed text-cream-200/70">
-            Bespoke Mumbai experiences, designed by the people who live here. No coaches, no
+            Private Mumbai days with one local guide, for travellers from everywhere. No coaches, no
             megaphones, no tourist menus — just the city as it actually is.
           </p>
           <Link to="/plan" className="btn-primary mt-7 !px-6 !py-3 text-sm">

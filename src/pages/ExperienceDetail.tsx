@@ -17,13 +17,19 @@ import {
   Check,
   BadgeCheck,
   FileText,
+  Plus,
 } from 'lucide-react';
+import { useLocalData } from '@/lib/storage';
+import { experienceKey } from '@/lib/planActions';
+import { toggleExperienceWithFeedback } from '@/components/planFeedback';
 
 export default function ExperienceDetail({ slug }: { slug: string }) {
   const { navigate, query } = useRouter();
   const exp = getExperience(slug);
   const [heroIdx, setHeroIdx] = useState(0);
   const [quoteOpen, setQuoteOpen] = useState(false);
+  const { activePlan } = useLocalData();
+  const inPlan = activePlan?.activities.some((a) => a.key === experienceKey(slug)) ?? false;
 
   useEffect(() => {
     setHeroIdx(0);
@@ -61,7 +67,6 @@ export default function ExperienceDetail({ slug }: { slug: string }) {
   const relatedThemes = themes.filter((t) => t.experienceSlugs.includes(exp.slug));
   const quoteTarget: QuoteTarget = {
     title: exp.title,
-    price: exp.price,
     duration: exp.duration,
     neighbourhood: exp.neighbourhood,
     image: exp.image,
@@ -168,11 +173,21 @@ export default function ExperienceDetail({ slug }: { slug: string }) {
             <Reveal>
               <div className="overflow-hidden rounded-xl bg-white shadow-card">
                 <div className="bg-ink-900 p-7 text-white">
-                  <p className="font-display text-4xl font-bold">
-                    ₹{exp.price.toLocaleString('en-IN')}
-                    <span className="ml-2 align-middle text-base font-normal text-white/60">per guest</span>
-                  </p>
-                  <p className="mt-2 text-sm text-white/60">All-inclusive. No hidden extras.</p>
+                  <p className="eyebrow text-mango-300">Make it yours</p>
+                  <p className="mt-2 font-display text-2xl font-semibold leading-snug">Every day is shaped around who’s coming.</p>
+                  <p className="mt-2 text-sm text-white/60">Ask for a personalised quote — we’ll come back with dates and details.</p>
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.96 }}
+                    onClick={() => toggleExperienceWithFeedback(exp.slug, exp.title)}
+                    aria-pressed={inPlan}
+                    className={`mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-[15px] font-semibold transition-colors duration-300 ${
+                      inPlan ? 'bg-coral-500 text-white' : 'bg-white/10 text-white ring-1 ring-white/25 hover:bg-white/20'
+                    }`}
+                  >
+                    {inPlan ? <Check size={16} strokeWidth={3} /> : <Plus size={16} strokeWidth={2.5} />}
+                    {inPlan ? 'In your plan' : 'Add to My Plan'}
+                  </motion.button>
                 </div>
                 <div className="space-y-4 p-7">
                   {[
@@ -192,12 +207,12 @@ export default function ExperienceDetail({ slug }: { slug: string }) {
                     <FileText size={16} /> Request a quote
                   </button>
                   <button onClick={() => navigate(`/plan?experience=${exp.slug}`)} className="btn-primary w-full">
-                    Enquire & book
+                    Plan this day with us
                     <ArrowRight size={16} strokeWidth={2.4} />
                   </button>
                   <p className="flex items-start gap-2 text-[13px] leading-relaxed text-ink-500">
                     <BadgeCheck size={15} className="mt-0.5 shrink-0 text-peacock-500" />
-                    No payment now. We confirm your guide and dates first, then you pay.
+                    Asking commits you to nothing. The Concierge confirms dates and details with you first.
                   </p>
                 </div>
               </div>

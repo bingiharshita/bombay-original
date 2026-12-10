@@ -1,21 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  X, Minus, Plus, Calendar, Clock, Users, FileText, CheckCircle2, Trash2, Copy, Check, ArrowRight, PencilLine, Send, Inbox,
+  X, Minus, Plus, Users, CheckCircle2, Trash2, Copy, Check, ArrowRight, PencilLine, Send, Inbox,
+  Sunrise, Coffee, Sun, Sunset, Moon,
 } from 'lucide-react';
+import type { KeyboardEvent } from 'react';
+import DatePicker from '@/components/DatePicker';
 import { Spinner } from '@/components/shared';
 import { EASE } from '@/components/motion';
 import { Link } from '@/lib/router';
 import { useFocusTrap } from '@/lib/useFocusTrap';
 import { submitEnquiry, validateContactFields } from '@/lib/submit';
 import {
-  addSubmitted, deleteQuoteDraft, getQuoteDraft, newId, quoteDraftHasContent, removeSubmitted, saveQuoteDraft, useLocalData,
+  addSubmitted, deleteQuoteDraft, getQuoteDraft, lastKnownContact, newId, quoteDraftHasContent, removeSubmitted, saveQuoteDraft, useLocalData,
 } from '@/lib/storage';
 import type { QuoteDraft, SubmittedEnquiry } from '@/lib/storage';
 
 export interface QuoteTarget {
   title: string;
-  price: number;
   duration: string;
   neighbourhood: string;
   image: string;
@@ -23,12 +25,13 @@ export interface QuoteTarget {
   path: string;
 }
 
+/** `value`, `label` and `timeOfDay` are what gets stored and sent — keep them stable. */
 export const TIME_WINDOWS = [
-  { value: 'early-morning', label: 'Early morning (6–10 am)', timeOfDay: 'morning' },
-  { value: 'morning', label: 'Morning (10 am–1 pm)', timeOfDay: 'morning' },
-  { value: 'afternoon', label: 'Afternoon (1–5 pm)', timeOfDay: 'afternoon' },
-  { value: 'evening', label: 'Evening (5–9 pm)', timeOfDay: 'evening' },
-  { value: 'night', label: 'Night (after 9 pm)', timeOfDay: 'night' },
+  { value: 'early-morning', label: 'Early morning (6–10 am)', timeOfDay: 'morning', name: 'Early morning', hours: '6–10 am', icon: Sunrise },
+  { value: 'morning', label: 'Morning (10 am–1 pm)', timeOfDay: 'morning', name: 'Morning', hours: '10 am–1 pm', icon: Coffee },
+  { value: 'afternoon', label: 'Afternoon (1–5 pm)', timeOfDay: 'afternoon', name: 'Afternoon', hours: '1–5 pm', icon: Sun },
+  { value: 'evening', label: 'Evening (5–9 pm)', timeOfDay: 'evening', name: 'Evening', hours: '5–9 pm', icon: Sunset },
+  { value: 'night', label: 'Night (after 9 pm)', timeOfDay: 'night', name: 'Night', hours: 'after 9 pm', icon: Moon },
 ];
 
 const blankDraft = (t: QuoteTarget): QuoteDraft => ({
@@ -38,9 +41,8 @@ const blankDraft = (t: QuoteTarget): QuoteDraft => ({
   timeWindow: '',
   adults: 2,
   children: 0,
-  name: '',
-  email: '',
-  phone: '',
+  // Details the visitor already gave us elsewhere on this device — no retyping.
+  ...lastKnownContact(),
   notes: '',
   updatedAt: new Date().toISOString(),
   pendingId: '',
@@ -212,14 +214,15 @@ export default function QuoteDrawer({
             transition={{ duration: 0.6, ease: EASE }}
           >
             {/* Header */}
-            <div className="flex items-center justify-between gap-3 border-b hairline px-5 py-4 sm:px-7">
+            <div className="flex items-center justify-between gap-2 border-b hairline px-4 py-4 min-[360px]:px-5 sm:px-7">
               <h2 id="quote-drawer-title" className="sr-only">
                 {target ? `Request a quote for ${target.title}` : 'Your enquiries'}
               </h2>
               <div className="flex gap-1 rounded-full bg-cream-200 p-1" role="tablist" aria-label="Drawer sections">
                 {target && (
                   <TabButton active={tab === 'request'} onClick={() => setTab('request')}>
-                    Request quote
+                    <span className="min-[360px]:hidden">Quote</span>
+                    <span className="hidden min-[360px]:inline">Request quote</span>
                   </TabButton>
                 )}
                 <TabButton active={tab === 'history'} onClick={() => setTab('history')}>
@@ -235,7 +238,7 @@ export default function QuoteDrawer({
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-6 sm:px-7">
+            <div className={`flex-1 overflow-y-auto overscroll-contain px-5 pt-6 sm:px-7 ${tab === 'request' && !done ? 'pb-0' : 'pb-6'}`}>
               <AnimatePresence mode="wait" initial={false}>
                 {tab === 'request' && target && draft && (
                   <motion.div
@@ -260,13 +263,10 @@ export default function QuoteDrawer({
                             <img src={target.image} alt="" className="h-full w-full object-cover" />
                           </div>
                           <div className="min-w-0">
-                            <p className="eyebrow text-coral-600">Curated walk</p>
+                            <p className="eyebrow text-coral-600">Personalised quote</p>
                             <p className="mt-1 font-display text-xl font-semibold leading-tight text-ink-900">{target.title}</p>
                             <p className="mt-1 text-[13px] text-ink-500">
                               {target.duration} · {target.neighbourhood}
-                            </p>
-                            <p className="text-[13px] text-ink-700">
-                              from <span className="font-semibold">₹{target.price.toLocaleString('en-IN')}</span> per guest
                             </p>
                           </div>
                         </div>
@@ -283,57 +283,48 @@ export default function QuoteDrawer({
                           </div>
                         )}
 
-                        <fieldset className="mt-7">
-                          <legend className="font-display text-lg font-semibold text-ink-900">Your walk</legend>
-                          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                            <div>
-                              <label htmlFor="q-date" className="field-label">
-                                <Calendar size={14} className="mr-1.5 inline text-coral-500" />Preferred date
-                              </label>
-                              <input
-                                id="q-date"
-                                data-field="date"
-                                type="date"
-                                min={todayISO()}
-                                value={draft.date}
-                                onChange={(e) => update('date', e.target.value)}
-                                aria-invalid={!!errors.date}
-                                aria-describedby={errors.date ? 'q-date-err' : undefined}
-                                className={`field-input ${errors.date ? 'field-input-error' : ''}`}
-                              />
-                              {errors.date && <p id="q-date-err" className="field-error">{errors.date}</p>}
-                            </div>
-                            <div>
-                              <label htmlFor="q-window" className="field-label">
-                                <Clock size={14} className="mr-1.5 inline text-coral-500" />Time window
-                              </label>
-                              <select
-                                id="q-window"
-                                data-field="timeWindow"
-                                value={draft.timeWindow}
-                                onChange={(e) => update('timeWindow', e.target.value)}
-                                aria-invalid={!!errors.timeWindow}
-                                aria-describedby={errors.timeWindow ? 'q-window-err' : undefined}
-                                className={`field-input ${errors.timeWindow ? 'field-input-error' : ''}`}
-                              >
-                                <option value="">Choose…</option>
-                                {TIME_WINDOWS.map((w) => (
-                                  <option key={w.value} value={w.value}>{w.label}</option>
-                                ))}
-                              </select>
-                              {errors.timeWindow && <p id="q-window-err" className="field-error">{errors.timeWindow}</p>}
-                            </div>
+                        <fieldset className="mt-8">
+                          <legend className="flex items-center gap-3 font-display text-xl font-semibold text-ink-900">
+                            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ink-900 font-sans text-[12px] font-bold text-cream-50">1</span>
+                            When & who
+                          </legend>
+                          <div className="mt-4">
+                            <p id="q-date-label" className="field-label">Preferred date</p>
+                            <DatePicker
+                              id="q-date"
+                              dataField="date"
+                              value={draft.date}
+                              min={todayISO()}
+                              onChange={(v) => update('date', v)}
+                              invalid={!!errors.date}
+                              describedBy={['q-date-label', errors.date ? 'q-date-err' : ''].filter(Boolean).join(' ')}
+                            />
+                            {errors.date && <p id="q-date-err" className="field-error" role="alert">{errors.date}</p>}
                           </div>
 
-                          <div className="mt-5 grid grid-cols-2 gap-4" data-field="travellers" tabIndex={-1}>
-                            <Stepper label="Adults" value={draft.adults} min={1} max={20} onChange={(v) => update('adults', v)} />
-                            <Stepper label="Children" hint="under 12" value={draft.children} min={0} max={12} onChange={(v) => update('children', v)} />
+                          <div className="mt-6">
+                            <p id="q-window-label" className="field-label">
+                              Time of day <span className="font-normal text-ink-500">— roughly when you’d like to start</span>
+                            </p>
+                            <TimeWindowPicker
+                              value={draft.timeWindow}
+                              onChange={(v) => update('timeWindow', v)}
+                              invalid={!!errors.timeWindow}
+                              errorId={errors.timeWindow ? 'q-window-err' : undefined}
+                            />
+                            {errors.timeWindow && <p id="q-window-err" className="field-error" role="alert">{errors.timeWindow}</p>}
                           </div>
-                          {errors.travellers && <p className="field-error">{errors.travellers}</p>}
 
-                          <div className="mt-5">
+                          <p className="field-label mt-6">Who’s coming?</p>
+                          <div className="grid grid-cols-2 gap-3 rounded-xl border border-ink-900/10 bg-white p-4 outline-none" data-field="travellers" tabIndex={-1}>
+                            <Stepper label="Adults" hint="12 and over" value={draft.adults} min={1} max={20} onChange={(v) => update('adults', v)} />
+                            <Stepper label="Children" hint="Under 12" value={draft.children} min={0} max={12} onChange={(v) => update('children', v)} />
+                          </div>
+                          {errors.travellers && <p className="field-error" role="alert">{errors.travellers}</p>}
+
+                          <div className="mt-6">
                             <label htmlFor="q-notes" className="field-label">
-                              <FileText size={14} className="mr-1.5 inline text-coral-500" />Notes & special requirements
+                              Anything we should know?
                               <span className="ml-1 font-normal text-ink-500">(optional)</span>
                             </label>
                             <textarea
@@ -342,14 +333,17 @@ export default function QuoteDrawer({
                               maxLength={2000}
                               value={draft.notes}
                               onChange={(e) => update('notes', e.target.value)}
-                              placeholder="An anniversary, dietary needs, mobility, the pace you enjoy…"
+                              placeholder="A birthday, food needs, mobility, the pace you enjoy, first time in India…"
                               className="field-input resize-y"
                             />
                           </div>
                         </fieldset>
 
-                        <fieldset className="mt-8">
-                          <legend className="font-display text-lg font-semibold text-ink-900">Where should we reply?</legend>
+                        <fieldset className="mt-10">
+                          <legend className="flex items-center gap-3 font-display text-xl font-semibold text-ink-900">
+                            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-ink-900 font-sans text-[12px] font-bold text-cream-50">2</span>
+                            Where should we reply?
+                          </legend>
                           <div className="mt-4 space-y-4">
                             <Field id="q-name" label="Full name" error={errors.name}>
                               <input
@@ -402,7 +396,8 @@ export default function QuoteDrawer({
                           </p>
                         )}
 
-                        <button type="submit" disabled={sending} className="btn-primary mt-7 w-full" aria-busy={sending}>
+                        <div className="sticky bottom-0 z-10 -mx-5 mt-8 border-t hairline bg-cream-50/95 px-5 pb-5 pt-4 backdrop-blur sm:-mx-7 sm:px-7">
+                        <button type="submit" disabled={sending} className="btn-primary w-full" aria-busy={sending}>
                           {sending ? (
                             <>
                               <Spinner /> Sending your request…
@@ -413,9 +408,10 @@ export default function QuoteDrawer({
                             </>
                           )}
                         </button>
-                        <p className="mt-3 text-center text-[12px] leading-relaxed text-ink-500">
-                          Nothing is charged. A designer replies within one working day with availability and a final price.
+                        <p className="mt-2.5 text-center text-[12px] leading-relaxed text-ink-500">
+                          Asking commits you to nothing. The Concierge replies within one working day.
                         </p>
+                        </div>
                       </form>
                     )}
                   </motion.div>
@@ -449,13 +445,74 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
       role="tab"
       aria-selected={active}
       onClick={onClick}
-      className={`relative rounded-full px-4 py-2 text-[13px] font-semibold transition-colors ${active ? 'text-cream-50' : 'text-ink-600 hover:text-ink-900'}`}
+      className={`relative whitespace-nowrap rounded-full px-3.5 py-2 text-[13px] font-semibold transition-colors min-[360px]:px-4 ${active ? 'text-cream-50' : 'text-ink-600 hover:text-ink-900'}`}
     >
       {active && (
         <motion.span layoutId="drawer-tab" className="absolute inset-0 rounded-full bg-ink-900" transition={{ duration: 0.4, ease: EASE }} />
       )}
       <span className="relative">{children}</span>
     </button>
+  );
+}
+
+/** Time windows as cards: one tap, clear selected state, arrow keys move between them (radio group). */
+function TimeWindowPicker({ value, onChange, invalid, errorId }: { value: string; onChange: (v: string) => void; invalid: boolean; errorId?: string }) {
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const current = TIME_WINDOWS.findIndex((w) => w.value === value);
+  const onKey = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
+    const delta = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!delta) return;
+    e.preventDefault();
+    const n = (i + delta + TIME_WINDOWS.length) % TIME_WINDOWS.length;
+    onChange(TIME_WINDOWS[n].value);
+    refs.current[n]?.focus();
+  };
+  return (
+    <div
+      role="radiogroup"
+      aria-labelledby="q-window-label"
+      aria-describedby={errorId}
+      aria-invalid={invalid}
+      data-field="timeWindow"
+      tabIndex={-1}
+      className={`grid grid-cols-2 gap-2.5 rounded-xl outline-none ${invalid ? 'ring-2 ring-coral-600/40 ring-offset-4 ring-offset-cream-50' : ''}`}
+    >
+      {TIME_WINDOWS.map((w, i) => {
+        const on = w.value === value;
+        const Icon = w.icon;
+        return (
+          <button
+            key={w.value}
+            ref={(el) => { refs.current[i] = el; }}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            tabIndex={on || (current === -1 && i === 0) ? 0 : -1}
+            onClick={() => onChange(w.value)}
+            onKeyDown={(e) => onKey(e, i)}
+            className={`relative flex min-h-[60px] items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition-all duration-300 ease-soft active:scale-[0.98] ${
+              i === TIME_WINDOWS.length - 1 ? 'col-span-2' : ''
+            } ${on ? 'border-ink-900 bg-ink-900 text-cream-50 shadow-card' : 'border-ink-900/12 bg-white text-ink-800 hover:border-ink-900/35'}`}
+          >
+            <Icon size={18} className={`shrink-0 ${on ? 'text-mango-300' : 'text-coral-500'}`} aria-hidden="true" />
+            <span className="min-w-0">
+              <span className="block text-[14px] font-semibold leading-tight">{w.name}</span>
+              <span className={`mt-0.5 block text-[12px] leading-tight ${on ? 'text-cream-200/75' : 'text-ink-500'}`}>{w.hours}</span>
+            </span>
+            {on && (
+              <motion.span
+                layoutId="time-window-check"
+                className="ml-auto flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-coral-500"
+                transition={{ duration: 0.35, ease: EASE }}
+                aria-hidden="true"
+              >
+                <Check size={12} strokeWidth={3} className="text-white" />
+              </motion.span>
+            )}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -477,12 +534,12 @@ export function Stepper({
 }: { label: string; hint?: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
   return (
     <div>
-      <span className="field-label flex items-center gap-1.5">
-        <Users size={14} className="text-coral-500" />
+      <span className="field-label !mb-0 flex items-center gap-1.5">
+        <Users size={14} className="text-coral-500" aria-hidden="true" />
         {label}
-        {hint && <span className="font-normal text-ink-500">({hint})</span>}
       </span>
-      <div className="flex items-center gap-2" role="group" aria-label={label}>
+      <span className="mb-2.5 block text-[12px] text-ink-500">{hint ?? '\u00a0'}</span>
+      <div className="flex items-center gap-2" role="group" aria-label={hint ? `${label} (${hint})` : label}>
         <button
           type="button"
           onClick={() => onChange(Math.max(min, value - 1))}

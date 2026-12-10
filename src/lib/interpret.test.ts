@@ -28,7 +28,7 @@ describe('interpret — detects what is explicitly said', () => {
 
   it('detects duration, timing and neighbourhoods', () => {
     const p = interpret('a half-day photo walk in Bandra at sunset');
-    expect(p.duration).toBe('Half day');
+    expect(p.duration).toBe('Half a day');
     expect(p.timing).toBe('Evening');
     expect(p.neighbourhoods).toEqual(['Bandra']);
     expect(p.activities).toContain('Photography');
@@ -92,5 +92,19 @@ describe('timingToTimeOfDay', () => {
     expect(timingToTimeOfDay('Early morning')).toBe('morning');
     expect(timingToTimeOfDay('Late night')).toBe('night');
     expect(timingToTimeOfDay('')).toBe('');
+  });
+
+  it('does not read a subset ("one of us is vegan") as the group size', () => {
+    expect(interpret('one of us is vegan').travellers).toBeNull();
+    expect(interpret('two of us are vegetarian').travellers).toBeNull();
+    expect(interpret('there are four of us').travellers).toBe(4);
+    expect(interpret('four of us, one of us uses a wheelchair').travellers).toBe(4);
+  });
+
+  it('uses the new duration and party labels', () => {
+    expect(interpret('a full day please').duration).toBe('A full day');
+    expect(interpret('a couple of days in the city').duration).toBe('Multiple days');
+    expect(interpret('travelling with our kids').party).toBe('With kids');
+    expect(interpret('a work offsite with colleagues').party).toBe('Group');
   });
 });

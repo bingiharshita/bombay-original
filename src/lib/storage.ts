@@ -189,13 +189,23 @@ export function referenceFromId(id: string): string {
 
 /* ── Validators ────────────────────────────────────────────────────── */
 
+/** Labels used by earlier versions of the preference options, mapped to the current wording. */
+const LEGACY_LABELS: Record<string, string> = {
+  'A few hours': 'A couple of hours',
+  'Half day': 'Half a day',
+  'Full day': 'A full day',
+  'More than one day': 'Multiple days',
+  Colleagues: 'Group',
+};
+const relabel = (v: string) => LEGACY_LABELS[v] ?? v;
+
 function parsePreferences(v: unknown): TripPreferences {
   if (!isObj(v)) return { ...emptyPreferences };
   return {
     timing: str(v.timing, 60),
-    duration: str(v.duration, 60),
+    duration: relabel(str(v.duration, 60)),
     pace: str(v.pace, 60),
-    party: str(v.party, 80),
+    party: relabel(str(v.party, 80)),
     neighbourhoods: strArr(v.neighbourhoods),
     dietary: strArr(v.dietary),
     accessibility: strArr(v.accessibility),
@@ -376,6 +386,15 @@ export function migrateLegacy() {
     const merged = [...loadSubmitted(), ...imported];
     if (writeRaw(KEYS.submitted, merged.slice(0, MAX_SUBMITTED))) removeRaw(KEYS.legacyEnquiries);
   }
+
+  // Themes picked in the old separate "combination" tray now live in the plan itself.
+  const picked = loadSelectedThemes();
+  if (picked.length) {
+    const plan = ensureActivePlan();
+    const added = picked.filter((t) => !plan.themes.includes(t));
+    if (added.length) savePlan({ ...plan, themes: [...plan.themes, ...added] });
+    removeRaw(KEYS.themes);
+  }
 }
 
 /* ── Plans (Custom Builder drafts) ─────────────────────────────────── */
@@ -403,6 +422,12 @@ export function getActivePlanId(): string {
 }
 
 export const setActivePlanId = (id: string) => writeRaw(KEYS.activePlan, id);
+
+/** The plan the visitor is currently working on, without creating one. */
+export function getActivePlan(): PlanDraft | null {
+  const id = getActivePlanId();
+  return id ? getPlan(id) : null;
+}
 
 /** The plan the visitor is currently working on, creating one if needed. */
 export function ensureActivePlan(): PlanDraft {
@@ -465,26 +490,40 @@ export const removeSubmitted = (reference: string) =>
 
 export const clearSubmitted = () => writeRaw(KEYS.submitted, []);
 
-/* ── Discovery hub theme selection ─────────────────────────────────── */
+/* ── Contact details the visitor already gave us (so they never type them twice) ── */
 
-export const loadSelectedThemes = (): string[] => themeIds(readRaw(KEYS.themes));
-export const saveSelectedThemes = (ids: string[]) => writeRaw(KEYS.themes, [...new Set(ids)]);
+export function lastKnownContact(): { name: string; email: string; phone: string } {
+  const sent = loadSubmitted()[0];
+  const drafts = [...loadPlans(), ...loadQuoteDrafts()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const withEmail = drafts.find((d) => d.email && d.name);
+  const withPhone = drafts.find((d) => d.phone);
+  return {
+    name: sent?.name || withEmail?.name || '',
+    email: sent?.email || withEmail?.email || '',
+    phone: withPhone?.phone || '',
+  };
+}
+
+/* ── Legacy: theme selection from the old combination tray (migrated into the plan) ── */
+
+const loadSelectedThemes = (): string[] => themeIds(readRaw(KEYS.themes));
 
 /* ── React hook: re-render when any stored data changes ────────────── */
 
 export interface LocalSnapshot {
+  /** The plan that "Add to My Plan" actions write to (null until something is added). */
+  activePlan: PlanDraft | null;
   plans: PlanDraft[];
   quoteDrafts: QuoteDraft[];
   submitted: SubmittedEnquiry[];
-  selectedThemes: string[];
 }
 
 function snapshot(): LocalSnapshot {
   return {
+    activePlan: getActivePlan(),
     plans: loadPlans().filter(planHasContent),
     quoteDrafts: loadQuoteDrafts().filter(quoteDraftHasContent),
     submitted: loadSubmitted(),
-    selectedThemes: loadSelectedThemes(),
   };
 }
 
