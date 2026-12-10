@@ -16,7 +16,7 @@ export default function GuidePortrait({ className = '', tone = 'dark' }: { class
     <div
       data-placeholder="guide-portrait"
       role="img"
-      aria-label="Portrait of your guide — photo coming soon"
+      aria-label={`Portrait of ${guide.name ?? 'your guide'} — photo coming soon`}
       className={`relative flex flex-col items-center justify-center overflow-hidden rounded-lg ${
         dark ? 'bg-gradient-to-br from-ink-800 via-ink-900 to-ink-800' : 'bg-gradient-to-br from-cream-200 via-cream-100 to-cream-200'
       } ${className}`}
@@ -28,7 +28,7 @@ export default function GuidePortrait({ className = '', tone = 'dark' }: { class
       <span aria-hidden="true" className={`relative flex h-16 w-16 items-center justify-center rounded-full border ${dark ? 'border-white/20 text-white/60' : 'border-ink-900/15 text-ink-500'}`}>
         <Camera size={22} strokeWidth={1.5} />
       </span>
-      <span aria-hidden="true" className={`relative mt-5 font-display text-2xl italic ${dark ? 'text-white/80' : 'text-ink-700'}`}>Your guide</span>
+      <span aria-hidden="true" className={`relative mt-5 font-display text-2xl font-medium ${dark ? 'text-white/80' : 'text-ink-700'}`}>{guide.name ?? 'Your guide'}</span>
       <span aria-hidden="true" className={`relative mt-1 text-[12px] font-semibold uppercase tracking-[0.2em] ${dark ? 'text-white/40' : 'text-ink-500'}`}>
         Portrait coming soon
       </span>

@@ -159,11 +159,10 @@ Milestone 1 suites (58 + 37 + 30) covered the quote drawer's validation, its fai
 4. Hosting/deployment not chosen. Set env vars in the host, never commit them.
 
 ## Known limitations & decisions for the user
-- **The guide's portrait, name and story are needed.** They go in `src/data/guide.ts`. Until then a labelled "Portrait coming soon" placeholder shows on Home and About, and the name and story lines are hidden. Needed:
-  - a real portrait in Mumbai (portrait orientation, at least 1200 px tall)
-  - alt text
-  - the first name they go by
-  - 2–3 sentences in their own words about their connection with Mumbai
+- **Guide: Arya Bhhure** (born and raised in Mumbai). His name and the owner-approved provisional story are in `src/data/guide.ts` and shown on Home and About.
+  - **Still needed:** his real portrait and its alt text. The "Portrait coming soon" placeholder stays until then.
+  - Never invent further personal details.
+  - His name is set upright, not italic: in Fraunces italic the "hh" collides.
 - **Contact details and footer are placeholders:** phone `+91 22 4000 1234`, address "Kala Ghoda, Fort", `hello@bombayoriginal.in`, and "© 2026 Bombay Original Experiences LLP". Confirm or replace.
 - **Suggested durations and "keep aside" times are recommendations.** They are labelled as such on the site; the guide should review them.
 - **Some places have no exact-match photo.** They show a tinted, decorative theme photo instead. Better photos can be added via `activities[].image`.
@@ -173,6 +172,16 @@ Milestone 1 suites (58 + 37 + 30) covered the quote drawer's validation, its fai
 - Voice input is unavailable in Firefox (the text fallback is shown).
 
 ## Exact next steps
+0. **Homepage day-story redesign approved** (2026-12-10). It's committed with Arya's guide details on the local branch `homepage-redesign`. `main` stays at `66f48bd`. Not pushed, merged or deployed.
+   - The owner rejected the palette and font changes: brand colours, Fraunces and Outfit stay. Redesign work is limited to the homepage.
+   - **Tests:** homepage suite 59/59; earlier suites 129/129 and 72/72; other pages pixel-identical to the before screenshots.
+
+## Pending improvements (owner decisions, 2026-12-10)
+1. **Tablet navigation wrapping:** at 768 px the shared nav wraps "Bombay Original", "My Plans" and "Plan an experience" onto two lines on every page.
+   - Deferred: it's a shared component, so it'll be fixed separately.
+2. **Nature & Coastal photo:** mostly sky, which makes a weak first hour in the homepage day story. The owner will supply a better image.
+3. **320 px phones:** the hero CTA sits about 150 px below the first screen. **Accepted as is:** the owner chose to keep the full hero copy.
+4. **Arya's portrait and its alt text:** still to come (see `src/data/guide.ts`).
 1. Review the redesign locally (`npm run dev`), then approve a commit and push of Milestones 2 and 2.1.
 2. Supply the Guide's and Concierge's names, photos and short bios, and the real contact details.
 3. Set up the dev database (steps above), then approve one test enquiry to **dev**.

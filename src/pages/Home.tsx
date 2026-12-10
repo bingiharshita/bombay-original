@@ -1,126 +1,27 @@
-import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, useInView, useReducedMotion, useScroll, useTransform } from 'motion/react';
-import { ArrowDown, ArrowRight, Mic, Pause, Play } from 'lucide-react';
+import { useRef } from 'react';
+import { motion, useInView, useReducedMotion, useScroll, useTransform } from 'motion/react';
+import { ArrowDown, ArrowRight, Mic } from 'lucide-react';
 import { IMG } from '@/data/experiences';
-import { themes } from '@/data/themes';
-import { guide } from '@/data/guide';
+import { guide, guideFirstName } from '@/data/guide';
 import { Link } from '@/lib/router';
-import { useLocalData } from '@/lib/storage';
 import { Reveal } from '@/components/Reveal';
-import ThemeCard from '@/components/ThemeCard';
-import GuidePortrait, { PromiseSeal } from '@/components/GuidePortrait';
-import { toggleThemeWithFeedback } from '@/components/planFeedback';
+import GuidePortrait from '@/components/GuidePortrait';
+import DayStory from '@/components/home/DayStory';
 import { EASE, FadeUp, MaskedText } from '@/components/motion';
 
-/* ── A day in Mumbai, dawn to night ────────────────────────────────────
- * The hero plays the city across one day. It's the promise of the brand in a single
- * image: someone who knows where to be, and when. Every caption describes exactly
- * what's in the photograph.
+/*
+ * The homepage tells one Mumbai day, top to bottom:
+ *   dawn (hero) → the city hour by hour (DayStory) → after dark, your guide → say hello.
+ * Everything homepage-specific lives in this file and src/components/home/ — no shared
+ * styles, tokens or components are changed by it.
  */
-const hiRes = (url: string) => url.replace(/w=\d+/, 'w=1920');
-const DAY = [
-  { part: 'Dawn', caption: 'The seafront at first light', src: IMG.marineDriveDawn, alt: 'Mumbai’s seafront and skyline in the soft light of early morning' },
-  { part: 'Morning', caption: 'Colour at a market stall', src: IMG.spices, alt: 'Bowls of bright red, orange and yellow powders at a Mumbai market stall' },
-  { part: 'Afternoon', caption: 'Chhatrapati Shivaji Terminus', src: IMG.cstTower, alt: 'The carved Gothic clock tower of Chhatrapati Shivaji Terminus' },
-  { part: 'Dusk', caption: 'The Sea Link as the sun goes down', src: IMG.seaLinkSunset, alt: 'The Bandra–Worli Sea Link against a pink and orange dusk sky' },
-  { part: 'Night', caption: 'The Queen’s Necklace', src: IMG.marineDriveNight, alt: 'The lights of Marine Drive curving around the bay at night' },
-].map((f) => ({ ...f, src: hiRes(f.src) }));
-const FRAME_MS = 6500;
-
-/* A curated way in: food, stone, faith, everyday life and the sea. All 16 live on /discover. */
-const CURATED = ['street-food', 'heritage', 'mosques', 'local-life', 'nature-coastal'];
 
 export default function Home() {
-  const { activePlan } = useLocalData();
-  const inPlan = activePlan?.themes ?? [];
-  const curated = CURATED.map((id) => themes.find((t) => t.id === id)!).filter(Boolean);
-  const others = themes.filter((t) => !CURATED.includes(t.id));
-
   return (
     <div>
       <Hero />
 
-      {/* ── B. Where to begin: a curated handful ─────────── */}
-      <section id="discover" className="scroll-mt-16 bg-cream-50 py-20 lg:py-32">
-        <div className="container-wide">
-          <div className="grid gap-8 lg:grid-cols-[1.3fr_1fr] lg:items-end">
-            <div>
-              <Reveal>
-                <p className="eyebrow text-coral-600">Where to begin</p>
-              </Reveal>
-              <MaskedText
-                as="h2"
-                inView
-                className="mt-4 font-display text-display-xl font-semibold text-ink-900"
-                segments={['Five ways ', { text: 'into the city.', className: 'italic font-light text-coral-500' }]}
-              />
-            </div>
-            <Reveal delay={150}>
-              <p className="lede max-w-md">
-                Food, stone, faith, everyday life and the sea — a first taste of what Mumbai has to show you. Tap{' '}
-                <strong className="font-semibold text-ink-900">Add to My Plan</strong> on anything that makes you curious.
-              </p>
-            </Reveal>
-          </div>
-
-          {/* Editorial grid from tablets up; a swipeable row on phones */}
-          <div className="-mx-4 mt-12 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4 no-scrollbar sm:mx-0 sm:grid sm:snap-none sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4 lg:gap-5">
-            {curated.map((t, i) => (
-              <div
-                key={t.id}
-                className={`w-[80vw] max-w-[340px] shrink-0 snap-start sm:w-auto sm:max-w-none ${i === 0 ? 'sm:col-span-2 lg:row-span-2' : ''}`}
-              >
-                <ThemeCard
-                  theme={t}
-                  index={i}
-                  featured={i === 0}
-                  showBestTime
-                  className="h-full"
-                  aspect={i === 0 ? 'aspect-[4/5] sm:aspect-[16/10] lg:aspect-auto' : 'aspect-[4/5]'}
-                  inPlan={inPlan.includes(t.id)}
-                  onToggle={() => toggleThemeWithFeedback(t.id, t.title)}
-                />
-              </div>
-            ))}
-          </div>
-
-          {/* The door to everything else */}
-          <Reveal className="mt-5">
-            <Link
-              to="/discover"
-              className="group relative flex flex-col gap-6 overflow-hidden rounded-lg bg-ink-900 p-6 text-cream-50 shadow-card transition-shadow duration-500 hover:shadow-lifted sm:flex-row sm:items-center sm:justify-between sm:p-8"
-            >
-              <span className="relative z-10">
-                <span className="block text-[12px] font-semibold uppercase tracking-[0.18em] text-mango-300">Eleven more doors</span>
-                <span className="mt-2 block font-display text-2xl font-semibold sm:text-3xl">
-                  Explore all 16 discoveries
-                </span>
-                <span className="mt-1 block text-[14px] text-cream-200/65">Temples, Bollywood, markets, music, the city after dark…</span>
-              </span>
-              <span className="relative z-10 flex items-center gap-5">
-                <span aria-hidden="true" className="flex -space-x-3">
-                  {others.slice(0, 6).map((t, i) => (
-                    <motion.img
-                      key={t.id}
-                      src={t.image}
-                      alt=""
-                      loading="lazy"
-                      className="h-12 w-12 rounded-full object-cover ring-[3px] ring-ink-900 sm:h-14 sm:w-14"
-                      initial={{ opacity: 0, x: -10 }}
-                      whileInView={{ opacity: 1, x: 0 }}
-                      viewport={{ once: true }}
-                      transition={{ duration: 0.6, ease: EASE, delay: 0.1 + i * 0.06 }}
-                    />
-                  ))}
-                </span>
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-coral-500 text-white transition-transform duration-500 ease-cinema group-hover:translate-x-1">
-                  <ArrowRight size={20} strokeWidth={2.2} />
-                </span>
-              </span>
-            </Link>
-          </Reveal>
-        </div>
-      </section>
+      <DayStory />
 
       <GuideSection />
 
@@ -158,64 +59,44 @@ export default function Home() {
   );
 }
 
-/* ── A. Hero ───────────────────────────────────────────────────────── */
+/* ── A. Dawn ───────────────────────────────────────────────────────── */
+
+const DAWN = IMG.marineDriveDawn;
+const dawnSrcSet = [800, 1280, 1920, 2400].map((w) => `${DAWN.replace(/w=\d+/, `w=${w}`)} ${w}w`).join(', ');
 
 function Hero() {
   const heroRef = useRef<HTMLElement>(null);
   const reduce = useReducedMotion();
-  const visible = useInView(heroRef, { amount: 0.3 });
-  const [frame, setFrame] = useState(0);
-  // Reduced motion: the day doesn't advance on its own; the visitor can still step through it.
-  const [playing, setPlaying] = useState(!reduce);
   const { scrollYProgress } = useScroll({ target: heroRef, offset: ['start start', 'end start'] });
   const textY = useTransform(scrollYProgress, [0, 1], ['0%', '22%']);
   const textOpacity = useTransform(scrollYProgress, [0, 0.7], [1, 0]);
+  // The light warms as you start to scroll — the morning arriving.
+  const warmth = useTransform(scrollYProgress, [0, 0.8], [0, 0.35]);
 
-  // Advance only while playing, on screen, and the tab is visible.
-  useEffect(() => {
-    if (!playing || !visible) return;
-    const t = window.setTimeout(() => {
-      if (document.visibilityState === 'visible') setFrame((f) => (f + 1) % DAY.length);
-    }, FRAME_MS);
-    return () => window.clearTimeout(t);
-  }, [frame, playing, visible]);
-
-  const scrollToDiscover = () =>
+  const followTheDay = () =>
     document.getElementById('discover')?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
-
-  const current = DAY[frame];
 
   return (
     <section ref={heroRef} className="relative min-h-[100svh] overflow-hidden bg-ink-900" aria-label="Welcome">
-      {/* Photographs: cross-fade with a slow drift, like a long camera take */}
-      <div className="absolute inset-0">
-        {DAY.map((f, i) => {
-          const on = i === frame;
-          return (
-            <motion.img
-              key={f.src}
-              src={f.src}
-              alt={on ? f.alt : ''}
-              aria-hidden={!on}
-              decoding="async"
-              className="absolute inset-0 h-full w-full object-cover"
-              initial={i === 0 ? { opacity: 0, scale: 1.12 } : false}
-              animate={{ opacity: on ? 1 : 0, scale: on && !reduce ? 1 : 1.08 }}
-              transition={{
-                opacity: { duration: i === 0 && frame === 0 ? 1.2 : 1.6, ease: 'easeInOut' },
-                scale: { duration: on ? FRAME_MS / 1000 + 1.6 : 1.6, ease: on ? 'linear' : 'easeInOut' },
-              }}
-            />
-          );
-        })}
-      </div>
+      <motion.img
+        src={DAWN.replace(/w=\d+/, 'w=1920')}
+        srcSet={dawnSrcSet}
+        sizes="100vw"
+        alt="Mumbai’s seafront and skyline in the soft light of early morning"
+        decoding="async"
+        className="absolute inset-0 h-full w-full object-cover"
+        initial={{ opacity: 0, scale: 1.12 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ scale: { duration: 2.6, ease: EASE }, opacity: { duration: 1.2, ease: 'easeOut' } }}
+      />
+      <motion.div aria-hidden="true" className="absolute inset-0 bg-mango-300 mix-blend-soft-light" style={reduce ? { opacity: 0 } : { opacity: warmth }} />
       <div className="absolute inset-0 bg-gradient-to-r from-ink-900/85 via-ink-900/45 to-ink-900/10" />
-      <div className="absolute inset-x-0 bottom-0 h-80 bg-gradient-to-t from-ink-900 via-ink-900/60 to-transparent" />
+      <div className="absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-ink-900/90 via-ink-900/40 to-transparent" />
       <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-ink-900/50 to-transparent" />
 
       <motion.div
         style={reduce ? undefined : { y: textY, opacity: textOpacity }}
-        className="container-wide relative flex min-h-[100svh] flex-col justify-end pb-[10.5rem] pt-28 sm:pb-44"
+        className="container-wide relative flex min-h-[100svh] flex-col justify-end pb-32 pt-28 sm:pb-36 lg:justify-center lg:pb-28"
       >
         <div className="max-w-4xl">
           <FadeUp delay={0.2}>
@@ -240,7 +121,7 @@ function Hero() {
               <Link to="/plan" className="btn-primary">
                 Plan an experience <ArrowRight size={17} strokeWidth={2.4} />
               </Link>
-              <button type="button" onClick={scrollToDiscover} className="btn-ghost-light">
+              <button type="button" onClick={followTheDay} className="btn-ghost-light">
                 Discover Mumbai <ArrowDown size={16} />
               </button>
             </div>
@@ -251,65 +132,27 @@ function Hero() {
         </div>
       </motion.div>
 
-      {/* The day rail: where you are in the day, and a way to step through it */}
-      <FadeUp delay={1.35} className="absolute inset-x-0 bottom-0 z-10">
-        <div className="container-wide pb-6 sm:pb-8">
-          <div className="flex items-center justify-end gap-4">
-            <p className="text-right text-white" aria-live="polite">
-              <span className="sr-only">A day in Mumbai: </span>
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.span
-                  key={current.caption}
-                  className="block font-display text-[15px] italic text-white/85 sm:text-base"
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.5, ease: EASE }}
-                >
-                  {current.caption}
-                </motion.span>
-              </AnimatePresence>
-            </p>
-            <button
-              type="button"
-              onClick={() => setPlaying((p) => !p)}
-              aria-label={playing ? 'Pause the slideshow' : 'Play the slideshow'}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/25 text-white/85 transition-colors hover:border-white/60 hover:text-white"
-            >
-              {playing ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" className="ml-0.5" />}
-            </button>
-          </div>
-          <div className="mt-4 grid grid-cols-5 gap-2 sm:gap-3" role="group" aria-label="Times of day">
-            {DAY.map((f, i) => {
-              const on = i === frame;
-              return (
-                <button
-                  key={f.part}
-                  type="button"
-                  onClick={() => setFrame(i)}
-                  aria-label={`${f.part}: ${f.caption}`}
-                  aria-current={on ? 'true' : undefined}
-                  className="group/rail flex min-h-[44px] flex-col justify-end text-left"
-                >
-                  <span className={`text-[11px] font-semibold uppercase tracking-[0.14em] transition-colors duration-500 sm:text-[12px] ${on ? 'text-white' : 'text-white/45 group-hover/rail:text-white/80'}`}>
-                    {f.part}
-                  </span>
-                  <span className="relative mt-2 block h-[2px] w-full overflow-hidden rounded-full bg-white/20">
-                    {(i < frame || (on && (!playing || reduce))) && <span className="absolute inset-0 bg-white/70" />}
-                    {on && playing && !reduce && (
-                      <motion.span
-                        key={`${frame}-${visible}`}
-                        className="absolute inset-0 origin-left bg-mango-300"
-                        initial={{ scaleX: 0 }}
-                        animate={{ scaleX: visible ? 1 : 0 }}
-                        transition={{ duration: FRAME_MS / 1000, ease: 'linear' }}
-                      />
-                    )}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+      {/* Where the day begins — and a nudge to follow it */}
+      <FadeUp delay={1.4} className="absolute inset-x-0 bottom-0">
+        <div className="container-wide flex items-end justify-between gap-6 pb-7 sm:pb-9">
+          <p className="text-white">
+            <span className="block text-[11px] font-semibold uppercase tracking-[0.2em] text-mango-300">Dawn</span>
+            <span className="mt-1 block font-display text-[15px] italic text-white/85">The seafront at first light</span>
+          </p>
+          <button
+            type="button"
+            onClick={followTheDay}
+            className="group hidden items-center gap-3 text-[13px] font-semibold text-white/80 transition-colors hover:text-white sm:flex"
+          >
+            Follow the day
+            <span className="relative block h-10 w-px overflow-hidden bg-white/20" aria-hidden="true">
+              <motion.span
+                className="absolute inset-x-0 top-0 h-1/2 bg-mango-300"
+                animate={reduce ? undefined : { y: ['-100%', '200%'] }}
+                transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+              />
+            </span>
+          </button>
         </div>
       </FadeUp>
     </section>
@@ -328,8 +171,7 @@ function GuideSection() {
         {/* Portrait */}
         <Reveal className="relative mx-auto w-full max-w-[520px] lg:mx-0">
           <GuidePortrait className="aspect-[4/5] w-full" />
-          <PromiseSeal className="absolute -right-4 -top-6 h-28 w-28 drop-shadow-xl sm:-right-8 sm:h-32 sm:w-32" />
-          {guide.name && (
+          {guide.name && guide.portrait && (
             <p className="absolute bottom-5 left-5 rounded-full bg-cream-50/95 px-4 py-2 text-[13px] font-semibold text-ink-900 shadow-soft">
               {guide.name} · your guide
             </p>
@@ -364,11 +206,11 @@ function GuideSection() {
             </p>
           </Reveal>
 
-          {guide.story && (
+          {guide.signOff && (
             <Reveal delay={260}>
               <blockquote className="mt-8 border-l-2 border-coral-500 pl-5 font-display text-xl italic leading-snug text-white/90">
-                “{guide.story}”
-                {guide.name && <footer className="mt-3 font-sans text-[13px] not-italic text-cream-200/60">— {guide.name}</footer>}
+                “{guide.signOff}”
+                {guide.name && <footer className="mt-3 font-sans text-[13px] not-italic text-cream-200/60">— {guide.name}, born and raised in Mumbai</footer>}
               </blockquote>
             </Reveal>
           )}
@@ -378,7 +220,7 @@ function GuideSection() {
               <span className="flex h-11 w-11 items-center justify-center rounded-full bg-coral-500 transition-transform duration-500 ease-cinema group-hover:scale-110">
                 <ArrowRight size={18} />
               </span>
-              <span className="link-underline">{guide.name ? `Meet ${guide.name}` : 'Meet your guide'}</span>
+              <span className="link-underline">{guide.name ? `Meet ${guideFirstName()}` : 'Meet your guide'}</span>
             </Link>
           </Reveal>
 

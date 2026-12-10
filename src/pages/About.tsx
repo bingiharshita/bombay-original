@@ -3,7 +3,7 @@ import { Link } from '@/lib/router';
 import { Reveal } from '@/components/Reveal';
 import { FadeUp, MaskedText } from '@/components/motion';
 import GuidePortrait, { PromiseSeal } from '@/components/GuidePortrait';
-import { guide } from '@/data/guide';
+import { guide, guideFirstName } from '@/data/guide';
 import { IMG } from '@/data/experiences';
 
 /**
@@ -42,16 +42,24 @@ export default function About() {
             <Reveal className="mt-16 border-t hairline pt-10">
               <p className="eyebrow text-coral-600">Your guide</p>
               <h2 className="mt-3 font-display text-display-md font-semibold text-ink-900">
-                {guide.name ? `Hello, I’m ${guide.name}.` : 'The person beside you, all day.'}
+                {guide.name ? `Hello, I’m ${guideFirstName()}.` : 'The person beside you, all day.'}
               </h2>
               {guide.story ? (
-                <p className="mt-5 max-w-xl font-display text-xl italic leading-relaxed text-ink-700">“{guide.story}”</p>
-              ) : null}
-              <p className="mt-5 max-w-xl text-[17px] leading-[1.75] text-ink-600">
-                From the first chai to the last stop, it’s the same face. Expect stories rather than scripts — why a street is
-                called what it is, which stall the neighbourhood actually queues for, when to look up at a building and when to
-                just keep walking. If you’re new to Mumbai, you’ll have someone to ask about everything.
-              </p>
+                <div className="mt-6 max-w-xl space-y-4 text-[17px] leading-[1.75] text-ink-600">
+                  <p className="font-display text-[1.35rem] italic leading-snug text-ink-800">{guide.story[0]}</p>
+                  {guide.story.slice(1).map((para) => (
+                    <p key={para.slice(0, 24)}>{para}</p>
+                  ))}
+                  {guide.signOff && <p className="pt-2 font-display text-xl font-semibold text-coral-600">{guide.signOff}</p>}
+                  {guide.name && <p className="text-[14px] font-semibold uppercase tracking-[0.16em] text-ink-500">— {guide.name}</p>}
+                </div>
+              ) : (
+                <p className="mt-5 max-w-xl text-[17px] leading-[1.75] text-ink-600">
+                  From the first chai to the last stop, it’s the same face. Expect stories rather than scripts — why a street is
+                  called what it is, which stall the neighbourhood actually queues for, when to look up at a building and when to
+                  just keep walking. If you’re new to Mumbai, you’ll have someone to ask about everything.
+                </p>
+              )}
             </Reveal>
 
             {/* The Concierge — a supporting role */}

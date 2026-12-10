@@ -4,6 +4,16 @@ All notable changes to Bombay Original. Newest first. Dates are YYYY-MM-DD.
 
 ## [Unreleased]
 
+### 2026-12-10 — Homepage: one Mumbai day
+- The hero is now a single dawn photo ("The seafront at first light", responsive sizes) with a "Follow the day" cue. This replaces the five-photo slideshow and its day rail, and saves about 2 MB on first load.
+- New `src/components/home/DayStory.tsx` replaces the curated grid. It shows six hours, sunrise to after dark, each with the theme at its best then (label = the theme's own `bestTime`), with Add to My Plan and Explore.
+  - Desktop: sticky photo stage with a scroll-scrubbed sun arc (moon after dark), and the section light shifts by hour using existing palette colours.
+  - Phones: stacked blocks.
+  - Reduced motion: no scrubbing; the sun steps between hours.
+  - Photos load as the day reaches them.
+- "Explore all 16 discoveries" now ends the day story. Night flows straight into the dark guide section, where the rotating badge is removed on the homepage only.
+- No shared styles, tokens, components or other pages changed. Other pages were verified pixel-identical against before screenshots. No new dependencies.
+
 ### 2026-12-10 — Milestone 2.1: guide-first refinement
 **Landing page**
 - The hero keeps its headline and gains new supporting copy and an international welcome ("Visiting Mumbai? · Your personal guide to the city").
